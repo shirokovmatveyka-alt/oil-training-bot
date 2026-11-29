@@ -1,10 +1,12 @@
 {
-  "version": "2.0.0",
+  "version": "2.1.0",
   "departments": 10,
   "topics": 80,
   "questions": 400,
   "question_images": 400,
-  "local_tests_passed": 23,
+  "local_tests_passed": 35,
   "live_messenger_tested": false,
-  "generator_live_tested": false
+  "generator_live_tested": false,
+  "max_webhook_implemented": true,
+  "webhook_http_integration_tested": true
 }

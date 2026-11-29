@@ -1,0 +1,11 @@
+.git
+.env
+.env.*
+!.env.example
+.venv
+__pycache__
+**/__pycache__
+data
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm

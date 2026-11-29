@@ -13,6 +13,7 @@ from urllib.request import Request, build_opener, HTTPRedirectHandler, HTTPSHand
 from .catalog import ROOT, fingerprint, is_similar, validate
 from .illustrations import render
 from .repository import Store
+from .paths import data_dir
 
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self,*args,**kwargs):
@@ -51,7 +52,7 @@ def import_questions(store,items,origin='feed'):
                 raise ValueError('Тема не относится к отделу')
             if is_similar(q['text'],existing) or store.question(q['id']):
                 duplicates+=1;continue
-            render(q,topics[q['topic']],deps[q['department']])
+            render(q,topics[q['topic']],deps[q['department']],target=data_dir()/'generated'/(q['id']+'.png'))
             with store.db:
                 store.db.execute('INSERT INTO questions VALUES(?,?,?,?,?,?)',(q['id'],q['department'],q['topic'],json.dumps(q,ensure_ascii=False),'published' if store.get('auto_publish') else 'draft',fingerprint(q['text'])))
             existing.append(q['text']);added+=1

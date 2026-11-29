@@ -1,4 +1,5 @@
 import json
+import os
 import tempfile
 import unittest
 from datetime import datetime,timedelta
@@ -22,11 +23,12 @@ class FakeAPI:
 class SystemTests(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory();self.path=Path(self.tmp.name)/'test.sqlite3'
+        self.envpatch=patch.dict(os.environ,{'DATA_DIR':self.tmp.name+'/data'});self.envpatch.start()
         self.s=Store(self.path);self.s.seed(BANK);self.api=FakeAPI()
         self.now=datetime(2026,11,29,7,15,tzinfo=TZ)
         self.app=Learning(self.s,self.api,{'1'},lambda:self.now)
         self.app.handle('1','/start');self.app.handle('1','dept:transport')
-    def tearDown(self): self.s.close();self.tmp.cleanup()
+    def tearDown(self): self.s.close();self.envpatch.stop();self.tmp.cleanup()
     def login(self): self.app.handle('1','adm:home');self.app.handle('1','0000')
     def answer(self,good=True,uid='1',variant=1):
         s=self.app.session(uid);qids=json.loads(s['qids']);q=self.s.question(qids[s['idx']]);order=json.loads(s['orders'])[s['idx']]

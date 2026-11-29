@@ -3,6 +3,7 @@ import json
 import re
 from datetime import timedelta
 from .catalog import ROOT
+from .paths import asset_path
 from .repository import password_hash
 
 BACK=[[('← Админ-меню','adm:home')]]
@@ -104,7 +105,7 @@ class Admin:
             if not row:
                 return self.send(uid,'✅ Черновиков на проверке нет.')
             q=json.loads(row['data'])
-            self.app.api.photo(uid,ROOT/q['image'],'🔎 Предпросмотр нового вопроса')
+            self.app.api.photo(uid,asset_path(q['image']),'🔎 Предпросмотр нового вопроса')
             return self.send(uid,q['text']+'\n\n'+'\n'.join(f'{i+1}. {o}' for i,o in enumerate(q['options']))+'\n\nВерный ответ: '+q['options'][q['correct']]+'\nОбъяснение: '+q['explanation']+'\nИсточник: '+q['source'],[[('✅ Опубликовать','adm:publish:'+q['id']),('🗑 Отклонить','adm:reject:'+q['id'])]]+BACK)
         if text.startswith(('adm:publish:','adm:reject:')):
             qid=text.split(':')[-1]

@@ -4,6 +4,7 @@ import secrets
 from datetime import datetime
 from zoneinfo import ZoneInfo
 from .catalog import ROOT
+from .paths import asset_path
 from .adapters import APIError
 
 TZ=ZoneInfo('Europe/Moscow')
@@ -119,7 +120,7 @@ class Learning:
         order=json.loads(s['orders'])[s['idx']];rejected=json.loads(s['rejected'])
         progress='●'*(s['idx']+1)+'○'*(len(qids)-s['idx']-1)
         if s['attempt']==0:
-            self.api.photo(uid,ROOT/q['image'],f'📘 {topic["title"]}\n{progress} · {s["idx"]+1}/{len(qids)}')
+            self.api.photo(uid,asset_path(q['image']),f'📘 {topic["title"]}\n{progress} · {s["idx"]+1}/{len(qids)}')
         variants='\n\n'.join(f'{i+1}️⃣ {q["options"][o]}' for i,o in enumerate(order))
         rows=[[(f'{i+1}️⃣',f'answer:{s["token"]}:{s["idx"]}:{i}') for i in range(4) if i not in rejected],[('↻ Показать вопрос','lesson'),('← Меню','home')]]
         text=f'🧠 {topic["title"]}\n\n{q["text"]}\n\n{variants}\n\n'+('💡 Осталась одна попытка.' if s['attempt'] else 'Выберите ответ. При ошибке появится подсказка.')
