@@ -1,0 +1,23 @@
+{
+  "checked_at": "2026-11-29",
+  "policy": "Вопросы авторские. Источники ниже подтверждают профессиональный контекст и рекомендуемую литературу. Они не означают проверки всех ответов предприятием или вузом. Полные тексты книг с регистрацией не прочитаны.",
+  "organization_context": [
+    {"title":"Контакты ООО «Транснефть — Порт Приморск»: отдел главного механика и другие функции", "url":"https://ptport.ru/contact/"},
+    {"title":"Управление персоналом: энергетические и диспетчерские специальности", "url":"https://ptport.ru/personnel-management/"},
+    {"title":"С нового листа: диспетчерское управление и цифровой диспетчерский лист", "url":"https://ptport.ru/media-center/corporate-media/magazine/December-2023/s-novogo-lista-/"},
+    {"title":"Новые рубежи ИНФОМАКСа: строительство, графики и сметные системы", "url":"https://ptport.ru/media-center/corporate-media/magazine/April-2024/novye-rubezhi-infomaksa/"},
+    {"title":"Планово-экономический отдел НЛЭ, корпоративное издание", "url":"https://ptport.ru/upload/iblock/650/zfrzzkt5zgvbwzmbytmmz0r9wo7scorq/Portovik_4_123_chistyy.pdf"},
+    {"title":"На пульсе системы: учёт, качество и метрология", "url":"https://ptport.ru/media-center/corporate-media/magazine/January-2026/na-pulse-sistemy/"},
+    {"title":"Искусство измерять: современные средства измерений", "url":"https://ptport.ru/media-center/corporate-media/magazine/May-2025/iskusstvo-izmeryat/"}
+  ],
+  "recommended_books": [
+    {"title":"Лурье М.В. Трубопроводный транспорт нефти и газа, 2021. Газовые разделы исключены из курса", "url":"https://enb.gubkin.ru/content/25166"},
+    {"title":"Учебный полигон трубопроводного транспорта нефти", "url":"https://enb.gubkin.ru/content/20830"},
+    {"title":"Электротехника и электроника. Электропривод. Задачи и тесты", "url":"https://enb.gubkin.ru/content/21554"},
+    {"title":"Технологическая надежность магистральных трубопроводов", "url":"https://enb.gubkin.ru/content/23046"},
+    {"title":"Автоматизация производственных процессов нефтяной и газовой промышленности", "url":"https://enb.gubkin.ru/content/16787"},
+    {"title":"Сооружение и ремонт магистральных трубопроводов", "url":"https://enb.gubkin.ru/content/25545"},
+    {"title":"Основы проектирования систем промышленной безопасности", "url":"https://enb.gubkin.ru/en/content/25404"},
+    {"title":"Образовательные программы УГНТУ: профильные дисциплины, не источник полного текста учебников", "url":"https://rusoil.net/sveden/education"}
+  ]
+}

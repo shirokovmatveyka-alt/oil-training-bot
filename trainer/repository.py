@@ -1,0 +1,74 @@
+import json
+import sqlite3
+import hashlib
+import secrets
+from .catalog import fingerprint, validate
+
+DEFAULTS={'start':'07:00','end':'08:00','daily_count':5,'notifications':True,'open_join':False,
+          'auto_publish':False,'replenish':True,'sync_hours':24}
+
+def password_hash(password,salt=None):
+    salt=salt or secrets.token_hex(16)
+    digest=hashlib.pbkdf2_hmac('sha256',password.encode(),salt.encode(),180000).hex()
+    return salt+':'+digest
+
+class Store:
+    def __init__(self,path):
+        self.db=sqlite3.connect(path,timeout=15)
+        self.db.row_factory=sqlite3.Row
+        self.db.executescript('''
+        PRAGMA journal_mode=WAL;
+        PRAGMA busy_timeout=15000;
+        CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT);
+        CREATE TABLE IF NOT EXISTS departments(code TEXT PRIMARY KEY,data TEXT,enabled INTEGER DEFAULT 1);
+        CREATE TABLE IF NOT EXISTS topics(id TEXT PRIMARY KEY,data TEXT);
+        CREATE TABLE IF NOT EXISTS questions(id TEXT PRIMARY KEY,department TEXT,topic TEXT,data TEXT,status TEXT,fp TEXT UNIQUE);
+        CREATE TABLE IF NOT EXISTS users(uid TEXT PRIMARY KEY,department TEXT,status TEXT DEFAULT 'pending',notify INTEGER DEFAULT 1,notice TEXT);
+        CREATE TABLE IF NOT EXISTS answers(uid TEXT,qid TEXT,day TEXT,score INTEGER,PRIMARY KEY(uid,qid));
+        CREATE TABLE IF NOT EXISTS sessions(uid TEXT,day TEXT,token TEXT,qids TEXT,orders TEXT,idx INTEGER DEFAULT 0,
+           attempt INTEGER DEFAULT 0,rejected TEXT DEFAULT '[]',status TEXT DEFAULT 'active',PRIMARY KEY(uid,day));
+        CREATE TABLE IF NOT EXISTS auth(uid TEXT PRIMARY KEY,failures INTEGER DEFAULT 0,blocked REAL DEFAULT 0,expires REAL DEFAULT 0);
+        CREATE TABLE IF NOT EXISTS inputs(uid TEXT PRIMARY KEY,kind TEXT,data TEXT);
+        CREATE TABLE IF NOT EXISTS audit(at REAL,uid TEXT,action TEXT);
+        CREATE INDEX IF NOT EXISTS question_selection ON questions(department,status,topic);
+        ''')
+        with self.db:
+            for k,v in DEFAULTS.items():
+                self.db.execute('INSERT OR IGNORE INTO settings VALUES(?,?)',(k,json.dumps(v)))
+            self.db.execute('INSERT OR IGNORE INTO settings VALUES(?,?)',('password',json.dumps(password_hash('0000'))))
+    def get(self,key,default=None):
+        r=self.db.execute('SELECT value FROM settings WHERE key=?',(key,)).fetchone()
+        return json.loads(r[0]) if r else default
+    def set(self,key,value):
+        with self.db:
+            self.db.execute('INSERT OR REPLACE INTO settings VALUES(?,?)',(key,json.dumps(value,ensure_ascii=False)))
+    def seed(self,bank):
+        with self.db:
+            for code,data in bank['departments'].items():
+                self.db.execute('INSERT OR IGNORE INTO departments(code,data) VALUES(?,?)',(code,json.dumps(data,ensure_ascii=False)))
+            for uid,data in bank['topics'].items():
+                self.db.execute('INSERT OR IGNORE INTO topics VALUES(?,?)',(uid,json.dumps(data,ensure_ascii=False)))
+            for q in bank['questions']:
+                validate(q,bank['departments'],bank['topics'])
+                self.db.execute('INSERT OR IGNORE INTO questions VALUES(?,?,?,?,?,?)',(q['id'],q['department'],q['topic'],json.dumps(q,ensure_ascii=False),'published',fingerprint(q['text'])))
+    def departments(self,enabled=False):
+        rows=self.db.execute('SELECT * FROM departments'+(' WHERE enabled=1' if enabled else '')).fetchall()
+        return {r['code']:{**json.loads(r['data']),'enabled':bool(r['enabled'])} for r in rows}
+    def topics(self):
+        return {r['id']:json.loads(r['data']) for r in self.db.execute('SELECT * FROM topics')}
+    def question(self,qid):
+        r=self.db.execute('SELECT data FROM questions WHERE id=?',(qid,)).fetchone()
+        return json.loads(r[0]) if r else None
+    def user(self,uid):
+        return self.db.execute('SELECT * FROM users WHERE uid=?',(uid,)).fetchone()
+    def input(self,uid,kind=None,data=None):
+        if kind is None:
+            r=self.db.execute('SELECT kind,data FROM inputs WHERE uid=?',(uid,)).fetchone()
+            return (r['kind'],json.loads(r['data'])) if r else ('',None)
+        with self.db:
+            self.db.execute('INSERT OR REPLACE INTO inputs VALUES(?,?,?)',(uid,kind,json.dumps(data)))
+    def audit(self,at,uid,action):
+        with self.db:
+            self.db.execute('INSERT INTO audit VALUES(?,?,?)',(at,uid,action))
+    def close(self):
+        self.db.close()
