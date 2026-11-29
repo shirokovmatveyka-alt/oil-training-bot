@@ -71,5 +71,7 @@ class Results:
     qs=json.loads(e['snapshot']);rs=json.loads(e['responses'])
     if sum(rs.get(str(i))==q['correct'] for i,q in enumerate(qs))>=PASS_SCORE:passed=e['id'];break
    status='passed' if passed else 'overdue' if self.clock()>r['due'] else 'pending'
+   if r['passed_exam']!=passed:
+    with self.s.db:self.s.db.execute('UPDATE exam_assignments SET passed_exam=? WHERE id=?',(passed,r['id']))
    out.append({'id':r['id'],'department':r['department'],'due':r['due'],'status':status,'passed_exam':passed})
   return out

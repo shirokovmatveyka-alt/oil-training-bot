@@ -1,5 +1,5 @@
 {
-  "version": "5.0.0",
+  "version": "6.0.0",
   "departments": 10,
   "topics": 80,
   "questions": 1224,
@@ -9,7 +9,7 @@
   "library_catalog_items": 17,
   "fulltext_pdf_sources": 9,
   "fulltext_pdf_pages_verified": 974,
-  "local_tests_passed": 114,
+  "local_tests_passed": 127,
   "chat_and_app_share_progress": true,
   "native_start_welcome_http_tested": true,
   "miniapp_native_signature_tested": true,
@@ -57,5 +57,19 @@
   "background_export_does_not_block_chat_tested": true,
   "technical_exam_topic_and_case_diversity_tested": true,
   "yandex_live_api_status_previous_version": 200,
-  "yandex_live_results_previous_version": 5
+  "yandex_live_results_previous_version": 5,
+  "browser_download_xlsx_verified": true,
+  "admin_id_and_password_http_tested": true,
+  "admin_session_revoke_on_password_change_tested": true,
+  "max_phone_signature_validation_tested": true,
+  "arbitrary_question_navigation_tested": true,
+  "max_native_download_live_tested": false,
+  "max_native_file_delivery_live_tested": false,
+  "news_auto_feed_enabled": false,
+  "news_sources_hub": true,
+  "admin_mobile_browser_qa": true,
+  "question_list_mobile_browser_qa": true,
+  "docker_build_tested": true,
+  "docker_runtime_smoke_tested": true,
+  "bothost_observed_version_before_v6_publish": "5.0.0"
 }

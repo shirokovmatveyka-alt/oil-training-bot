@@ -48,14 +48,14 @@ class SystemTests(unittest.TestCase):
     def test_welcome_includes_personal_app_launch_button(self):
         self.api.launch_url=lambda uid:'https://example.org/app/#launch=test-'+uid
         self.app.handle('99','/start')
-        self.assertEqual(self.api.out[-1][2][0][0],('Открыть обучение',{'url':'https://example.org/app/#launch=test-99'}))
+        self.assertEqual(self.api.out[-1][2][0][0],('Открыть портал обучения',{'url':'https://example.org/app/#launch=test-99'}))
     def test_missing_max_identity_does_not_fall_back_to_browser_link(self):
         from trainer.adapters import APIError
         self.api.launch_url=lambda uid:'https://example.org/app/#launch=private'
         def unavailable(uid):raise APIError('Временный сбой API')
         self.api.application_button=unavailable
         self.app.handle('99','/start')
-        self.assertEqual(self.api.out[-1][2][0][0],('Открыть обучение','open-app'))
+        self.assertEqual(self.api.out[-1][2][0][0],('Открыть портал обучения','open-app'))
         self.assertIn('Добро пожаловать',self.api.out[-1][1])
     def test_all_departments_open_at_any_hour_without_approval(self):
         for hour in (0,6,8,23):

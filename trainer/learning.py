@@ -4,9 +4,7 @@ from .adapters import APIError
 from .profile import Profile
 import threading
 
-HOME=[[('Задания','lesson'),('Выбрать отдел','departments')],
-      [('Мой прогресс','stats'),('Учебный план','plan')],
-      [('Экзамен · 10 вопросов','exam')],[('Литература и поиск','sources'),('Мой профиль','profile')]]
+HOME=[[('ФИО и должность','profile')]]
 
 class Learning:
     def __init__(self,store,api,admins=(),clock=None,library=None,web_search=None):
@@ -27,7 +25,7 @@ class Learning:
                 # Retry identity lookup on tap; never silently open an external
                 # browser instead of the native mini app requested by the user.
                 button='open-app'
-            rows=[[('Открыть обучение',button)]]+rows
+            rows=[[('Открыть портал обучения',button)]]+rows
         if not profile['complete']:
             self.s.input(uid,'profile:name',{})
             return self.send(uid,'Добро пожаловать в «ТН · Обучение»!\n\nДля начала введите ваши ФИО: фамилию, имя и, при наличии, отчество. '
@@ -35,7 +33,7 @@ class Learning:
                 'Также можно заполнить профиль внутри приложения.',rows)
         return self.send(uid,'Добро пожаловать в «ТН · Обучение»!\n\n'+profile['full_name']+'\n'+profile['position']+'\n\n'
             'Разбирайте практические задачи, находите ответы в литературе и следите за своим прогрессом. '
-            'Занимайтесь в удобное время и в своём темпе.\n\n'+name+'\n\nС чего начнём?',rows)
+            'Занимайтесь в удобное время и в своём темпе.\n\n'+name+'\n\nНажмите «Открыть портал обучения» — задания, экзамен, поиск и прогресс находятся там.',rows)
     def handle(self,uid,text):
         try:return self._handle(uid,text)
         except StudyError as exc:return self.send(uid,str(exc),[[('Продолжить','lesson'),('Главное меню','home')]])
@@ -46,7 +44,8 @@ class Learning:
         if len(text)>1500:return self.send(uid,'Сократите запрос до 180 символов.')
         if text=='/admin' or text.startswith('super:'):
             from .supervisor import Supervisor
-            return Supervisor(self).handle(uid,'super:home' if text=='/admin' else text)
+            if uid not in self.admins:return self.send(uid,'Доступ разрешён только назначенному администратору.')
+            return self.send(uid,'Статистика, поиск участников и скачивание Excel находятся в портале: Настройки → Администратор. Для входа нужны ваш ID и пароль.',self._app_rows(uid)+[[('Главное меню','home')]])
         if text in ('/start','/menu','/cancel','home','open-app','Старт','Начать') or text.startswith('/start '):
             self.s.input(uid,'',None);return self.home(uid)
         if text in ('/id','id'):return self.send(uid,'Ваш ID: '+uid)
@@ -56,7 +55,8 @@ class Learning:
         kind,data=self.s.input(uid)
         if kind=='supervisor:search':
             from .supervisor import Supervisor
-            return Supervisor(self).handle(uid,'super:query:'+text)
+            self.s.input(uid,'',None)
+            return self._handle(uid,'/admin')
         if kind.startswith('profile:'):
             if text in ('lesson','departments','plan','stats','sources','exam') or text.startswith(('dept:','topic:','answer:')):
                 return self.send(uid,'Сначала заполните профиль: '+('введите ФИО.' if kind=='profile:name' else 'введите должность.'))

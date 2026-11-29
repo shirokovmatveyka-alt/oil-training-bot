@@ -9,7 +9,7 @@ SHEETS=['Участники','Темы','Попытки','Экзамены','З�
 def tables(store,uids):
  from .supervisor import date
  deps=store.departments();topics=store.topics();out=[[] for _ in SHEETS]
- out[0].append(['ID','ФИО','Должность','Отдел','Разобрано всего','С первого раза','После подсказки','С ошибкой','Баллы заданий','Баллы экзаменов','Баллы всего','Первый вход','Последний вход'])
+ out[0].append(['ID','ФИО','Должность','Отдел','Разобрано всего','С первого раза','После подсказки','С ошибкой','Баллы заданий','Баллы экзаменов','Баллы всего','Первый вход','Последний вход','Ник MAX','Имя MAX','Фамилия MAX','Телефон','Подтверждение телефона'])
  out[1].append(['ID','ФИО','Отдел','Тема','Разобрано','Всего','Процент'])
  out[2].append(['ID','ФИО','Вопрос ID','Тема','Время','Результат','Выбранный ответ','Вопрос','Верный ответ','Первый неверный ответ','Разбор','Источники'])
  out[3].append(['ID','ФИО','Отдел','Начало','Статус','Правильно','Всего','Процент'])
@@ -21,7 +21,9 @@ def tables(store,uids):
   activity=store.db.execute('SELECT * FROM user_activity WHERE uid=?',(uid,)).fetchone()
   counts={r[0]:r[1] for r in store.db.execute('SELECT score,COUNT(*) FROM answers WHERE uid=? GROUP BY score',(uid,))}
   name=p['full_name'] or 'Профиль не заполнен';dep=deps.get(summary['department'],{}).get('name','Не выбран')
-  out[0].append([uid,name,p['position'],dep,summary['answered'],counts.get(2,0),counts.get(1,0),counts.get(0,0),summary['rating']['practice'],summary['rating']['exam'],summary['rating']['total'],date(activity['first_seen']) if activity else '',date(activity['last_seen']) if activity else ''])
+  identity=store.db.execute('SELECT * FROM messenger_profiles WHERE uid=?',(uid,)).fetchone()
+  identity=dict(identity) if identity else {}
+  out[0].append([uid,name,p['position'],dep,summary['answered'],counts.get(2,0),counts.get(1,0),counts.get(0,0),summary['rating']['practice'],summary['rating']['exam'],summary['rating']['total'],date(activity['first_seen']) if activity else '',date(activity['last_seen']) if activity else '',identity.get('username',''),identity.get('first_name',''),identity.get('last_name',''),identity.get('phone',''),'Подтверждён MAX' if identity.get('phone_consent') else 'Не предоставлен'])
   for tid,t in topics.items():
    r=store.db.execute("SELECT COUNT(*),COUNT(a.qid) FROM questions q LEFT JOIN answers a ON a.qid=q.id AND a.uid=? WHERE q.topic=? AND q.status='published'",(uid,tid)).fetchone()
    if t['department']==summary['department'] or r[1]:out[1].append([uid,name,deps[t['department']]['name'],t['title'],r[1],r[0],round(r[1]/r[0]*100,1) if r[0] else 0])

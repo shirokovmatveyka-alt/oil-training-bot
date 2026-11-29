@@ -45,7 +45,10 @@ class Supervisor:
      try:
       store=Store(database)
       Supervisor(SimpleNamespace(s=store,api=self.app.api,send=self.app.send)).send_export(uid,fmt,chosen)
-     except Exception:
+     except Exception as exc:
+      import logging
+      from .adapters import APIError
+      logging.getLogger('training').warning('statistics_export_failed: %s',str(exc) if isinstance(exc,APIError) else type(exc).__name__)
       try:self.app.send(uid,'Не удалось отправить выгрузку. Попробуйте ещё раз через меню администратора.')
       except Exception:pass
      finally:

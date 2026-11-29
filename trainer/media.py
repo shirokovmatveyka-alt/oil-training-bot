@@ -3,10 +3,21 @@ import mimetypes
 import secrets
 import time
 from pathlib import Path
-from urllib.request import Request,urlopen
+from urllib.request import Request,urlopen,build_opener,HTTPSHandler,HTTPRedirectHandler
 from urllib.error import HTTPError,URLError
 from urllib.parse import urlparse
 from .adapters import API,APIError,connection_error
+
+def max_upload_url(url):
+    parsed=urlparse(url)
+    return (parsed.scheme=='https' and not parsed.username and not parsed.password
+            and parsed.port in (None,443) and bool(parsed.hostname)
+            and any(parsed.hostname.endswith('.'+d) for d in ('oneme.ru','max.ru','okcdn.ru','mycdn.me')))
+
+class UploadRedirect(HTTPRedirectHandler):
+    def redirect_request(self,req,fp,code,msg,headers,newurl):
+        if not max_upload_url(newurl):raise APIError('MAX перенаправил загрузку на неподтверждённый адрес')
+        return super().redirect_request(req,fp,code,msg,headers,newurl)
 
 class MediaAPI(API):
     def multipart(self,url,fields,file_field,path,auth=False):
@@ -22,7 +33,12 @@ class MediaAPI(API):
         if auth:
             headers['Authorization']=self.token
         try:
-            with urlopen(Request(url,data=bytes(body),headers=headers,method='POST'),context=self.context,timeout=40) as r:
+            request=Request(url,data=bytes(body),headers=headers,method='POST')
+            if self.platform=='max':
+                if not max_upload_url(url):raise APIError('Неожиданный домен загрузки MAX')
+                response=build_opener(HTTPSHandler(context=self.context),UploadRedirect()).open(request,timeout=40)
+            else:response=urlopen(request,context=self.context,timeout=40)
+            with response as r:
                 result=json.load(r)
         except (HTTPError,URLError,OSError,ValueError) as exc:
             raise APIError('Загрузка файла: '+connection_error(exc)) from None
@@ -40,7 +56,7 @@ class MediaAPI(API):
         else:
             info=self.call('POST','uploads',{'type':'image'})
             parsed=urlparse(info['url'])
-            if parsed.scheme!='https' or not parsed.hostname or not (parsed.hostname.endswith('.max.ru') or parsed.hostname.endswith('.okcdn.ru') or parsed.hostname.endswith('.mycdn.me')):
+            if not max_upload_url(info['url']):
                 raise APIError('Неожиданный домен загрузки MAX; проверьте документацию')
             uploaded=self.multipart(info['url'],{},'data',path)
             if uploaded.get('photos'):
@@ -65,7 +81,7 @@ class MediaAPI(API):
             return self.multipart('https://api.telegram.org/bot'+self.token+'/sendDocument',{'chat_id':uid,'caption':caption[:900]},'document',path)
         info=self.call('POST','uploads',{'type':'file'})
         parsed=urlparse(info['url'])
-        if parsed.scheme!='https' or not parsed.hostname or not any(parsed.hostname.endswith('.'+domain) for domain in ('max.ru','okcdn.ru','mycdn.me')):
+        if not max_upload_url(info['url']):
             raise APIError('Неожиданный домен загрузки MAX')
         uploaded=self.multipart(info['url'],{},'data',path)
         token=uploaded.get('token') or info.get('token')

@@ -49,6 +49,10 @@ class Store:
         CREATE INDEX IF NOT EXISTS assignment_user ON exam_assignments(uid,department);
         CREATE TABLE IF NOT EXISTS web_search_cache(query_hash TEXT PRIMARY KEY,response TEXT,expires REAL);
         CREATE TABLE IF NOT EXISTS web_search_usage(id INTEGER PRIMARY KEY,uid TEXT,created REAL);
+        CREATE TABLE IF NOT EXISTS messenger_profiles(uid TEXT PRIMARY KEY,platform TEXT,username TEXT DEFAULT '',first_name TEXT DEFAULT '',last_name TEXT DEFAULT '',phone TEXT DEFAULT '',phone_consent REAL,updated REAL);
+        CREATE TABLE IF NOT EXISTS admin_sessions(digest TEXT PRIMARY KEY,uid TEXT,web_digest TEXT,epoch INTEGER,expires REAL);
+        CREATE TABLE IF NOT EXISTS admin_failures(uid TEXT PRIMARY KEY,failures INTEGER DEFAULT 0,blocked REAL DEFAULT 0);
+        CREATE TABLE IF NOT EXISTS report_tickets(digest TEXT PRIMARY KEY,admin_digest TEXT,format TEXT,query TEXT,debts INTEGER,expires REAL);
         ''')
         with self.db:
             fields={r[1] for r in self.db.execute('PRAGMA table_info(practice_sessions)')}
@@ -56,6 +60,10 @@ class Store:
                 if name not in fields:self.db.execute('ALTER TABLE practice_sessions ADD COLUMN '+name+' '+definition)
             # Existing v3 sessions resume at the next unanswered question.
             if 'cursor' not in fields:self.db.execute('UPDATE practice_sessions SET cursor=idx')
+            if 'retries' not in fields:
+                self.db.execute("ALTER TABLE practice_sessions ADD COLUMN retries TEXT DEFAULT '{}'")
+                for row in self.db.execute('SELECT uid,idx,attempt,rejected FROM practice_sessions WHERE attempt>0').fetchall():
+                    self.db.execute('UPDATE practice_sessions SET retries=? WHERE uid=?',(json.dumps({str(row['idx']):json.loads(row['rejected'])}),row['uid']))
             self.db.execute('''INSERT INTO rating_scores(uid,qid,points) SELECT uid,qid,CASE score WHEN 2 THEN 10 WHEN 1 THEN 4 ELSE 0 END FROM answers WHERE 1
                 ON CONFLICT(uid,qid) DO UPDATE SET points=MAX(points,excluded.points)''')
             now=time.time()

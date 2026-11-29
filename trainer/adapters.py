@@ -152,5 +152,5 @@ def normalize(platform, event):
         cb = event.get('callback', {})
         return str(cb.get('user', {}).get('user_id', '')), cb.get('payload', ''), cb.get('callback_id')
     if kind == 'message_created' and not msg.get('sender', {}).get('is_bot'):
-        return str(msg.get('sender', {}).get('user_id', '')), msg.get('body', {}).get('text', ''), None
+        return str(msg.get('sender', {}).get('user_id', '')), (msg.get('body', {}).get('text') or ''), None
     return None

@@ -86,14 +86,17 @@ class AssignmentsAndAdminTests(DatabaseCase):
   app.handle('9','/start');self.assertTrue(any(t=='Администратор' for row in api.out[-1][2] for t,_ in row))
   app.handle('1','/start');self.assertFalse(any(t=='Администратор' for row in api.out[-1][2] for t,_ in row))
   app.handle('1','super:person:9');self.assertIn('только назначенному',api.out[-1][1]);self.assertNotIn('Руководителев',api.out[-1][1])
-  app.handle('9','super:search');app.handle('9','иванов энергетик');self.assertTrue(any('Иванов' in t for row in api.out[-1][2] for t,_ in row))
+  from trainer.administration import Administration
+  report=Administration(self.s,{'9'});report.allow('9')
+  self.assertEqual(report.people('иванов энергетик')['total'],1)
   before=self.s.db.execute('SELECT last_seen FROM user_activity WHERE uid=?',('1',)).fetchone()[0]
-  app.handle('9','super:person:1');self.assertIn('Иванов Иван',api.out[-1][1]);self.assertIn('Гидравлический баланс',api.out[-1][1])
+  person=report.person('1');self.assertEqual(person['summary']['profile']['full_name'],'Иванов Иван Иванович')
   self.assertEqual(before,self.s.db.execute('SELECT last_seen FROM user_activity WHERE uid=?',('1',)).fetchone()[0])
  def test_all_visitors_including_unfinished_profile_are_visible(self):
+  from trainer.administration import Administration
   app=Learning(self.s,FakeAPI(),admins={'9'});app.handle('55','/start');app.handle('9','/admin')
-  self.assertIn('Участников: 3',app.api.out[-1][1]);app.handle('9','super:people:0')
-  self.assertTrue(any('55' in t for row in app.api.out[-1][2] for t,_ in row))
+  people=Administration(self.s,{'9'}).people()
+  self.assertEqual(people['total'],3);self.assertIn('55',[u['uid'] for u in people['items']])
  def test_migration_and_reopen_keep_deadline_and_points(self):
   self.study.start('1');self.correct();due=Results(self.s).assignments('1')[0]['due'];self.study.reset_topic('1','transport-01',True)
   self.s.close();self.s=Store(self.path)
@@ -119,12 +122,14 @@ class ExportTests(DatabaseCase):
    def document(self,uid,path,caption):self.sent=(uid,Path(path),Path(path).read_bytes(),caption)
   api=API();app=Learning(self.s,api,admins={'9'})
   app.handle('1','super:export:xlsx:all');self.assertFalse(hasattr(api,'sent'))
-  app.handle('9','super:export:xlsx:all');self.assertEqual(api.sent[0],'9');self.assertTrue(api.sent[2].startswith(b'PK'));self.assertFalse(api.sent[1].exists())
+  from trainer.supervisor import Supervisor
+  Supervisor(app).handle('9','super:export:xlsx:all');self.assertEqual(api.sent[0],'9');self.assertTrue(api.sent[2].startswith(b'PK'));self.assertFalse(api.sent[1].exists())
  def test_export_of_search_filters_participants(self):
   class API(FakeAPI):
    def document(self,uid,path,caption):self.data=Path(path).read_bytes()
   api=API();app=Learning(self.s,api,admins={'9'});Profile(self.s).save('1','Иванов Иван','Инженер');Profile(self.s).save('2','Петров Пётр','Механик')
-  self.study.ensure('2');app.handle('9','super:search');app.handle('9','иванов');app.handle('9','super:export:csv:found')
+  from trainer.supervisor import Supervisor
+  self.study.ensure('2');supervisor=Supervisor(app);supervisor.handle('9','super:query:иванов');supervisor.handle('9','super:export:csv:found')
   with zipfile.ZipFile(io.BytesIO(api.data)) as z:
    people=z.read('Участники.csv').decode('utf-8-sig');self.assertIn('Иванов',people);self.assertNotIn('Петров',people)
 
@@ -170,8 +175,10 @@ class NativeExportTests(DatabaseCase):
     if text=='Выгрузка отправлена в этот чат':finished.set()
   api=API();app=Learning(self.s,api,admins={'9'});app.async_exports=True
   try:
-   app.handle('9','super:export:xlsx:all');self.assertTrue(started.wait(3))
-   app.handle('9','super:export:xlsx:all');self.assertIn('ещё готовится',api.out[-1][1])
+   from trainer.supervisor import Supervisor
+   Supervisor(app).handle('9','super:export:xlsx:all');self.assertTrue(started.wait(3))
+   from trainer.supervisor import Supervisor
+   Supervisor(app).handle('9','super:export:xlsx:all');self.assertIn('ещё готовится',api.out[-1][1])
    app.handle('1','/start');self.assertIn('Добро пожаловать',api.out[-1][1]);self.assertFalse(finished.is_set())
   finally:release.set();self.assertTrue(finished.wait(3))
  def test_exam_uses_eight_topics_and_ten_distinct_cases(self):

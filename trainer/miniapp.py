@@ -13,6 +13,8 @@ from .study import Study,StudyError
 from .profile import Profile
 from .exam import Exam
 from .web_search import WebSearch
+from .administration import Administration, AdminError
+from .identity import save_identity, save_phone
 
 class AuthError(ValueError): pass
 
@@ -31,18 +33,27 @@ def validate_init(data,token,platform,now=None):
     return uid
 
 class MiniApp:
-    def __init__(self,path,library,token,secret,base_url,platform='max',secure=True,web_search=None):
+    def __init__(self,path,library,token,secret,base_url,platform='max',secure=True,web_search=None,admins=()):
         self.path=path;self.library=library;self.token=token;self.secret=secret.encode()
         self.base_url=base_url.rstrip('/');self.platform=platform;self.secure=secure
         self.web_search=web_search or WebSearch(path)
+        self.admins=set(admins)
+    def describe(self,result,uid,store):
+        result['is_admin']=uid in self.admins
+        row=store.db.execute('SELECT phone FROM messenger_profiles WHERE uid=?',(uid,)).fetchone()
+        result['phone']=row[0] if row else ''
+        return result
     def launch_url(self,uid):
         raw=json.dumps({'uid':uid,'exp':int(time.time())+900,'nonce':secrets.token_hex(16)},separators=(',',':')).encode()
         payload=base64.urlsafe_b64encode(raw).decode().rstrip('=')
         sig=hmac.new(self.secret,payload.encode(),hashlib.sha256).hexdigest()
         return self.base_url+'/app/#launch='+payload+'.'+sig
-    def authenticate(self,body,db):
+    def authenticate(self,body,store):
+        db=store.db
         if body.get('init_data'):
             uid=validate_init(body['init_data'],self.token,self.platform)
+            user=json.loads(dict(parse_qsl(body['init_data']))['user'])
+            save_identity(store,uid,user,self.platform)
         else:
             launch=body.get('launch','');payload,sep,sig=launch.partition('.')
             expected=hmac.new(self.secret,payload.encode(),hashlib.sha256).hexdigest()
@@ -64,6 +75,16 @@ class MiniApp:
         if not path.startswith('/api/'):return False
         store=Store(self.path)
         try:
+            administration=Administration(store,self.admins)
+            if path.startswith('/api/admin/download/') and handler.command in ('GET','HEAD'):
+                parts=path.split('/')
+                if len(parts)!=6:raise AdminError('Ссылка не найдена')
+                content,mime,name=administration.download(parts[4],head=handler.command=='HEAD')
+                handler.send_response(200)
+                for key,value in {'Content-Type':mime,'Content-Disposition':'attachment; filename="'+name+'"','Content-Length':str(len(content)),'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'}.items():handler.send_header(key,value)
+                handler.end_headers()
+                if handler.command!='HEAD':handler.wfile.write(content)
+                return True
             if handler.command=='POST':
                 if handler.headers.get('X-Study-Request')!='1':raise AuthError('Неизвестный запрос')
                 origin=handler.headers.get('Origin')
@@ -76,8 +97,8 @@ class MiniApp:
                 if not isinstance(body,dict):raise ValueError('Нужен JSON-объект')
             else:body={}
             if path=='/api/auth' and handler.command=='POST':
-                uid,cookie,session=self.authenticate(body,store.db)
-                handler.reply(200,{**Study(store).summary(uid),'session':session},{'Set-Cookie':cookie});return True
+                uid,cookie,session=self.authenticate(body,store)
+                handler.reply(200,{**self.describe(Study(store).summary(uid),uid,store),'session':session},{'Set-Cookie':cookie});return True
             if path=='/api/catalog' and handler.command=='GET':
                 handler.reply(200,{'departments':store.departments(True),'books':self.library.books(),'web_search_available':self.web_search.enabled});return True
             cookies=SimpleCookie();cookies.load(handler.headers.get('Cookie',''))
@@ -88,7 +109,30 @@ class MiniApp:
             r=store.db.execute('SELECT uid FROM web_sessions WHERE digest=? AND expires>?',(digest,time.time())).fetchone()
             if not r:raise AuthError('Откройте приложение через бота')
             uid=r[0];study=Study(store);study.ensure(uid)
-            if path=='/api/me' and handler.command=='GET':result=study.summary(uid)
+            if path.startswith('/api/admin/'):
+                if handler.command!='POST':handler.reply(405);return True
+                if path=='/api/admin/login':result=administration.login(uid,digest,body.get('password'))
+                else:
+                    admin=administration.require(uid,digest,handler.headers.get('X-Admin-Session',''))
+                    if path=='/api/admin/people':result=administration.people(body.get('query',''),body.get('debts',False),body.get('offset',0))
+                    elif path=='/api/admin/person':result=administration.person(body.get('uid'),body.get('offset',0))
+                    elif path=='/api/admin/question':
+                        from .results import Results
+                        result=Results(store).question(body.get('uid'),body.get('qid'))
+                    elif path=='/api/admin/exam':result=Exam(store).get(body.get('uid'),body.get('id'))
+                    elif path=='/api/admin/exams':
+                        from .results import Results
+                        offset=body.get('offset',0)
+                        if type(offset) is not int or offset<0:raise StudyError('Неверная страница')
+                        result=Results(store).exams(body.get('uid'),offset)
+                    elif path=='/api/admin/export':result=administration.ticket(admin['digest'],body.get('format'),body.get('query',''),body.get('debts',False))
+                    elif path=='/api/admin/password':result=administration.change_password(uid,body.get('current'),body.get('new'))
+                    elif path=='/api/admin/logout':
+                        with store.db:store.db.execute('DELETE FROM admin_sessions WHERE digest=?',(admin['digest'],))
+                        result={'ok':True}
+                    else:handler.reply(404);return True
+            elif path=='/api/contact' and handler.command=='POST':result=save_phone(store,uid,body,self.token,self.platform)
+            elif path=='/api/me' and handler.command=='GET':result=study.summary(uid)
             elif path=='/api/profile' and handler.command=='POST':
                 Profile(store).save(uid,body.get('full_name'),body.get('position'));result=study.summary(uid)
             elif path=='/api/preferences' and handler.command=='POST':
@@ -109,7 +153,7 @@ class MiniApp:
             elif path=='/api/lesson/view' and handler.command=='POST':
                 s=study.session(uid)
                 if not s or s['token']!=body.get('token'):raise StudyError('Занятие изменилось. Откройте его заново')
-                result=study.navigate(uid,body.get('delta'))
+                result=study.navigate(uid,body.get('delta'),body.get('index'))
             elif path=='/api/answer' and handler.command=='POST':result=study.answer(uid,body.get('token'),body.get('index'),body.get('position'))
             elif path=='/api/exam' and handler.command=='GET':result=Exam(store).get(uid)
             elif path=='/api/exam/start' and handler.command=='POST':result=Exam(store).start(uid)
@@ -121,7 +165,9 @@ class MiniApp:
                 elif body.get('mode','library')=='library':result={'results':self.library.search(body['query'],body.get('department') or None)}
                 else:raise ValueError('Неизвестный режим поиска')
             else:handler.reply(404);return True
+            if isinstance(result,dict) and 'profile' in result:self.describe(result,uid,store)
             handler.reply(200,result)
+        except AdminError as exc:handler.reply(403,{'error':str(exc)})
         except AuthError as exc:handler.reply(401,{'error':str(exc)})
         except StudyError as exc:handler.reply(409,{'error':str(exc)})
         except (ValueError,KeyError,TypeError):handler.reply(400,{'error':'Не удалось выполнить действие. Обновите экран и попробуйте ещё раз.'})

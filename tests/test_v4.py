@@ -70,8 +70,8 @@ class PracticeNavigationTests(DatabaseCase):
   self.study.navigate('1',-1);self.s.close();self.s=Store(self.path);self.study=Study(self.s)
   review=self.study.current('1');self.assertEqual(review['index'],0);self.assertTrue(review['reviewed'])
   self.assertIn('explanation',review['feedback']);self.assertEqual(self.study.summary('1')['done'],1)
- def test_review_previous_and_next_does_not_regrade_or_skip(self):
-  first=self.study.start('1');self.assertEqual(self.study.navigate('1',1)['index'],0)
+ def test_review_and_skipping_do_not_regrade_completed_answers(self):
+  first=self.study.start('1');self.assertEqual(self.study.navigate('1',1)['index'],1);self.study.navigate('1',-1)
   self.correct();previous=self.study.navigate('1',-1)
   self.assertTrue(previous['reviewed']);self.assertIn('explanation',previous['feedback'])
   with self.assertRaises(StudyError):self.study.answer('1',first['token'],0,0)

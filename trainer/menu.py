@@ -1,8 +1,5 @@
 """Publish the small native command menu, including the Start entry point."""
-COMMANDS=[('start','Старт — приветствие и меню'),('lesson','Начать задания'),
-          ('courses','Выбрать отдел'),('stats','Мой прогресс'),
-          ('plan','Учебный план'),('search','Поиск по литературе')]
-COMMANDS.extend([('exam','Экзамен — 10 вопросов за 15 минут'),('profile','ФИО и должность'),('admin','Администратор — статистика участников')])
+COMMANDS=[('start','Старт — открыть портал обучения'),('profile','ФИО и должность'),('id','Мой ID'),('admin','Администратор — вход через портал')]
 
 def configure_menu(api,app_url=''):
     if api.platform=='max':

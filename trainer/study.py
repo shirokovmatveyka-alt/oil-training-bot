@@ -87,7 +87,7 @@ class Study:
                 return self.current(uid)
             rows=self.s.db.execute('''SELECT q.id FROM questions q WHERE q.department=? AND q.status='published'
                 AND (? IS NULL OR q.topic=?) AND (? OR NOT EXISTS(SELECT 1 FROM answers a WHERE a.uid=? AND a.qid=q.id))
-                ORDER BY q.topic,q.id LIMIT ?''',(dep,topic,topic,replay,uid,1000 if replay else 5)).fetchall()
+                ORDER BY q.topic,q.id LIMIT ?''',(dep,topic,topic,replay,uid,1000 if replay or topic else 5)).fetchall()
             if not rows: return {'complete':True,'question':None}
             qids=[r[0] for r in rows];orders=[random.sample(range(4),4) for _ in qids]
             self.s.db.execute('''INSERT OR REPLACE INTO practice_sessions(uid,day,token,qids,orders,topic,replay)
@@ -95,29 +95,43 @@ class Study:
         return self.current(uid)
     def current(self,uid,index=None):
         s=self.session(uid)
-        if not s:return {'complete':True,'question':None,'has_history':False}
+        if not s:return {'complete':True,'question':None,'has_history':False,'questions':[]}
         ids=json.loads(s['qids']);cursor=s['cursor'] if index is None else index
-        common={'token':s['token'],'index':cursor,'count':len(ids),'replay':bool(s['replay']),'has_history':bool(s['idx']),'can_previous':cursor>0}
+        history=json.loads(s['history']);retries=json.loads(s['retries'])
+        # Old sessions used a contiguous completed prefix; migrate it lazily into history.
+        for i in range(s['idx']):
+            if str(i) not in history:
+                q=self.s.question(ids[i])
+                history[str(i)]={'correct_text':q['options'][q['correct']],'explanation':q['explanation'],'source':q['source'],'source_refs':q.get('source_refs',[])}
+        questions=[]
+        for i,qid in enumerate(ids):
+            result=history.get(str(i));score=result.get('score') if result else None
+            status=('correct' if score==2 else 'hint' if score==1 else 'wrong' if score==0 else 'done') if result else ('retry' if str(i) in retries else 'pending')
+            questions.append({'index':i,'status':status})
+        common={'token':s['token'],'index':cursor,'count':len(ids),'replay':bool(s['replay']),
+                'has_history':bool(history),'done':len(history),'can_previous':cursor>0,'can_next':cursor<len(ids)-1 or (s['status']=='done' and cursor==len(ids)-1),'questions':questions}
         if cursor>=len(ids):return {**common,'complete':True,'question':None}
         q=self.s.question(ids[cursor])
-        if not q: raise StudyError('Вопрос обновлён. Откройте новое занятие')
-        order=json.loads(s['orders'])[cursor];reviewed=cursor<s['idx']
-        history=json.loads(s['history']).get(str(cursor)) if reviewed else None
-        if reviewed and not history:
-            history={'correct_text':q['options'][q['correct']],'explanation':q['explanation'],'source':q['source'],'source_refs':q.get('source_refs',[])}
-        return {**common,'complete':False,'reviewed':reviewed,'feedback':history,'can_next':cursor<s['idx'],'question':{
+        if not q:raise StudyError('Вопрос обновлён. Откройте новое занятие')
+        order=json.loads(s['orders'])[cursor];reviewed=str(cursor) in history;rejected=retries.get(str(cursor),[])
+        return {**common,'complete':False,'reviewed':reviewed,'feedback':history.get(str(cursor)),'question':{
             'id':q['id'],'title':self.s.topics()[q['topic']]['title'],'text':q['text'],
-            'options':[q['options'][i] for i in order],'rejected':[] if reviewed else json.loads(s['rejected']),
-            'hint':q['hint'] if s['attempt'] and not reviewed else None,
+            'options':[q['options'][i] for i in order],'rejected':[] if reviewed else rejected,
+            'hint':q['hint'] if rejected and not reviewed else None,
             'image':('/'+q['image']) if q.get('image') and q.get('image_source') else None,
             'source_refs':q.get('source_refs',[]),'source':q['source']}}
-    def navigate(self,uid,delta):
-        if type(delta) is not int or delta not in (-1,1):raise StudyError('Неизвестное направление')
+    def navigate(self,uid,delta=None,index=None):
         s=self.session(uid)
         if not s:raise StudyError('Сначала откройте занятие')
-        cursor=max(0,min(s['idx'],s['cursor']+delta))
+        count=len(json.loads(s['qids']))
+        if index is not None:
+            if type(index) is not int or not 0<=index<count:raise StudyError('Вопрос не найден')
+            cursor=index
+        else:
+            if type(delta) is not int or delta not in (-1,1):raise StudyError('Неизвестное направление')
+            cursor=max(0,min(count if s['status']=='done' else count-1,s['cursor']+delta))
         with self.s.db:self.s.db.execute('UPDATE practice_sessions SET cursor=? WHERE uid=?',(cursor,uid))
-        return self.current(uid,index=cursor)
+        return self.current(uid)
     def answer(self,uid,token,index,position):
         self.ensure(uid)
         if type(index) is not int or type(position) is not int or position not in range(4):
@@ -125,23 +139,33 @@ class Study:
         with self.s.db:
             self.s.db.execute('BEGIN IMMEDIATE')
             s=self.session(uid)
-            if not s or s['status']!='active' or token!=s['token'] or index!=s['idx'] or index!=s['cursor']:
+            if not s or s['status']!='active' or token!=s['token'] or index!=s['cursor']:
                 raise StudyError('Этот ответ уже обработан. Продолжите текущее занятие')
-            rejected=json.loads(s['rejected'])
-            if position in rejected: raise StudyError('Этот вариант уже исключён')
-            ids=json.loads(s['qids']);q=self.s.question(ids[index]);order=json.loads(s['orders'])[index]
+            ids=json.loads(s['qids']);history=json.loads(s['history']);retries=json.loads(s['retries'])
+            if not 0<=index<len(ids) or str(index) in history or index<s['idx']:
+                raise StudyError('Этот ответ уже обработан')
+            rejected=retries.get(str(index),[])
+            if position in rejected:raise StudyError('Этот вариант уже исключён')
+            q=self.s.question(ids[index]);order=json.loads(s['orders'])[index]
             correct=order[position]==q['correct']
-            if not correct and s['attempt']==0:
-                self.s.db.execute('UPDATE practice_sessions SET attempt=1,rejected=? WHERE uid=?',(json.dumps([position]),uid))
+            if not correct and not rejected:
+                retries[str(index)]=[position]
+                self.s.db.execute('UPDATE practice_sessions SET retries=?,attempt=1,rejected=? WHERE uid=?',(json.dumps(retries),json.dumps([position]),uid))
                 return {'retry':True,'correct':False,'hint':q['hint'],'lesson':self.current(uid)}
-            score=2 if correct and s['attempt']==0 else 1 if correct else 0
-            complete=index+1>=len(ids)
+            score=2 if correct and not rejected else 1 if correct else 0
             feedback={'retry':False,'correct':correct,'correct_text':q['options'][q['correct']],
                       'explanation':q['explanation'],'source':q['source'],'source_refs':q.get('source_refs',[]),'score':score,'selected':position}
-            history=json.loads(s['history']);history[str(index)]=feedback
+            # Preserve compatibility with sessions started before arbitrary navigation.
+            for i in range(s['idx']):
+                if str(i) not in history:
+                    old=self.s.question(ids[i]);history[str(i)]={'correct_text':old['options'][old['correct']],'explanation':old['explanation'],'source':old['source']}
+            history[str(index)]=feedback;retries.pop(str(index),None)
+            next_index=next((i for i in range(len(ids)) if str(i) not in history),len(ids))
+            cursor=next((i for i in range(index+1,len(ids)) if str(i) not in history),next_index)
+            complete=next_index==len(ids)
             self.s.db.execute('INSERT OR IGNORE INTO answers VALUES(?,?,?,?)',(uid,q['id'],self.day(),score))
             self.s.db.execute('INSERT INTO practice_attempts VALUES(?,?,?,?,?,?)',(uid,token,index,q['id'],score,self.day()))
             from .results import Results
             Results(self.s).record(uid,token,index,{**q,'first_wrong':q['options'][order[rejected[0]]] if rejected else None},score,q['options'][order[position]])
-            self.s.db.execute("UPDATE practice_sessions SET idx=idx+1,cursor=idx+1,attempt=0,rejected='[]',history=?,status=? WHERE uid=?",(json.dumps(history), 'done' if complete else 'active',uid))
+            self.s.db.execute("UPDATE practice_sessions SET idx=?,cursor=?,attempt=0,rejected='[]',history=?,retries=?,status=? WHERE uid=?",(next_index,cursor,json.dumps(history),json.dumps(retries),'done' if complete else 'active',uid))
         return {**feedback,'lesson':self.current(uid)}

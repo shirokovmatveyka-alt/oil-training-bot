@@ -28,6 +28,8 @@ def dispatch(app,api,event,platform):
     item=normalize(platform,event)
     if not item: return
     uid,text,cid=item
+    from trainer.identity import event_identity
+    event_identity(app.s,uid,event,platform)
     api.ack(cid);app.handle(uid,text)
 
 def main():
@@ -76,7 +78,7 @@ def main():
         if url: webhook_url(url)
         base=os.getenv('APP_URL','').rstrip('/')
         if not base and url:base=url.removesuffix('/webhook')
-        miniapp=MiniApp(path,library,token,secret,base,platform=platform,web_search=web_search)
+        miniapp=MiniApp(path,library,token,secret,base,platform=platform,web_search=web_search,admins=admins)
         if base:api.launch_url=miniapp.launch_url
         inbox=Inbox(path,secret)
         server=start_server(inbox,secret,int(os.getenv('PORT','3000')),heartbeat=lambda:heartbeat[0],miniapp=miniapp)
@@ -108,7 +110,7 @@ def main():
             threading.Thread(target=subscribe,name='max-subscribe',daemon=True).start()
     if os.getenv('LIBRARY_SYNC','1')=='1':
         threading.Thread(target=library.sync,name='library-index',daemon=True).start()
-    logging.info('ТН Обучение 5.0.0: профиль, экзамен 10 вопросов / 15 минут, повторение тем и поиск')
+    logging.info('ТН Обучение 6.0.0: профиль, экзамен 10 вопросов / 15 минут, повторение тем и поиск')
     try:
         while not stop.is_set():
             heartbeat[0]=time.monotonic()
