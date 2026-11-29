@@ -61,7 +61,8 @@ def main():
     library=Library(folder/'library')
     from trainer.web_search import WebSearch
     web_search=WebSearch(path)
-    api=MediaAPI(platform,token,os.getenv('CA_FILE',''));app=Learning(store,api,clock=None,library=library,web_search=web_search)
+    api=MediaAPI(platform,token,os.getenv('CA_FILE',''));app=Learning(store,api,admins=admins,clock=None,library=library,web_search=web_search)
+    app.async_exports=True
     stop=threading.Event()
     for sig in (signal.SIGTERM,signal.SIGINT): signal.signal(sig,lambda *_:stop.set())
     server=inbox=None;heartbeat=[time.monotonic()]
@@ -107,7 +108,7 @@ def main():
             threading.Thread(target=subscribe,name='max-subscribe',daemon=True).start()
     if os.getenv('LIBRARY_SYNC','1')=='1':
         threading.Thread(target=library.sync,name='library-index',daemon=True).start()
-    logging.info('ТН Обучение 4.0.0: профиль, экзамен 10 вопросов / 15 минут, повторение тем и поиск')
+    logging.info('ТН Обучение 5.0.0: профиль, экзамен 10 вопросов / 15 минут, повторение тем и поиск')
     try:
         while not stop.is_set():
             heartbeat[0]=time.monotonic()

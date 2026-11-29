@@ -25,9 +25,25 @@ class Exam:
             if active and active['status']=='active':return self._state(active)
             rows=self.s.db.execute("SELECT data FROM questions WHERE department=? AND status='published'",(user['department'],)).fetchall()
             if len(rows)<10:raise StudyError('Для экзамена нужно не менее 10 заданий отдела')
-            questions=[]
-            for row in random.sample(rows,10):
-                q=json.loads(row['data']);order=random.sample(range(4),4)
+            pool=[json.loads(row['data']) for row in rows]
+            advanced=[q for q in pool if q.get('difficulty')=='advanced']
+            if len(advanced)>=10:pool=advanced
+            random.shuffle(pool);selected=[];topics=set();cases=set()
+            # Cover topics first, then add distinct cases. Small legacy banks use
+            # the fallback without changing the exact ten-question requirement.
+            for q in pool:
+                if q['topic'] not in topics and len(selected)<10:
+                    selected.append(q);topics.add(q['topic']);cases.add(q.get('case_id',q['id']))
+            for q in pool:
+                if len(selected)>=10:break
+                if q.get('case_id',q['id']) not in cases:
+                    selected.append(q);cases.add(q.get('case_id',q['id']))
+            for q in pool:
+                if len(selected)>=10:break
+                if q not in selected:selected.append(q)
+            random.shuffle(selected);questions=[]
+            for q in selected:
+                order=random.sample(range(4),4)
                 questions.append({**q,'options':[q['options'][i] for i in order],'correct':order.index(q['correct'])})
             now=self.clock();eid=secrets.token_hex(16)
             self.s.db.execute('INSERT INTO exams(id,uid,department,started,deadline,snapshot) VALUES(?,?,?,?,?,?)',

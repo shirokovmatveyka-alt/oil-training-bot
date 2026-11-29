@@ -182,5 +182,90 @@
     "checked_at": "2026-11-29",
     "description": "Электронный учебно-методический комплекс. На странице издания нет открытого полного PDF.",
     "access": "catalog"
+  },
+  {
+    "id": "tpu-pipeline",
+    "title": "Проектирование и эксплуатация газонефтепроводов",
+    "authors": "А. В. Рудаченко, Н. В. Чухарева, А. В. Жилин",
+    "university": "Томский политехнический университет",
+    "year": 2008,
+    "departments": [
+      "transport",
+      "dispatch",
+      "mechanics"
+    ],
+    "url": "https://portal.tpu.ru/files/departments/publish/Rudachenko_maket.pdf",
+    "download_url": "https://portal.tpu.ru/files/departments/publish/Rudachenko_maket.pdf",
+    "sha256": "ed8e72373415e479b314c8ad153a83dc77e45435ba5ead40b99694ebf2032676",
+    "pages": 238,
+    "checked_at": "2026-11-29",
+    "description": "Открытый PDF университета. Поиск по тексту; учебные модели требуют проверки применимости к оборудованию."
+  },
+  {
+    "id": "ulstu-reliability",
+    "title": "Надежность и диагностика технологических систем",
+    "authors": "Ю. В. Кирилин, Ю. В. Псигин (сост.)",
+    "university": "УлГТУ",
+    "year": 2023,
+    "departments": [
+      "mechanics",
+      "dispatch",
+      "energy"
+    ],
+    "url": "https://lib.ulstu.ru/venec/disk/2023/49.pdf",
+    "download_url": "https://lib.ulstu.ru/venec/disk/2023/49.pdf",
+    "sha256": "7b2702b9d48d940cc299e715cdc3f129584a82232e27a67804f09455c8874ba4",
+    "pages": 115,
+    "checked_at": "2026-11-29",
+    "description": "Открытый PDF университета. Поиск по тексту; учебные модели требуют проверки применимости к оборудованию."
+  },
+  {
+    "id": "spbstu-machines",
+    "title": "Электроэнергетические машины. Часть I",
+    "authors": "А. С. Ватаев, М. В. Сочава, Н. А. Хомицевич",
+    "university": "СПбПУ Петра Великого",
+    "year": 2025,
+    "departments": [
+      "energy"
+    ],
+    "url": "https://elib.spbstu.ru/dl/5/tr/2025/tr25-33.pdf/download/tr25-33.pdf",
+    "download_url": "https://elib.spbstu.ru/dl/5/tr/2025/tr25-33.pdf/download/tr25-33.pdf",
+    "sha256": "1fee7fbf2c6396e657e96ba72d527f2e80d2b868b6a999d083795cf648743b2e",
+    "pages": 103,
+    "checked_at": "2026-11-29",
+    "description": "Открытый PDF университета. Поиск по тексту; учебные модели требуют проверки применимости к оборудованию."
+  },
+  {
+    "id": "ulstu-apparatus",
+    "title": "Электрические и электронные аппараты",
+    "authors": "А. М. Крицштейн",
+    "university": "УлГТУ",
+    "year": 2017,
+    "departments": [
+      "energy",
+      "automation"
+    ],
+    "url": "https://lib.ulstu.ru/venec/disk/2017/156.pdf",
+    "download_url": "https://lib.ulstu.ru/venec/disk/2017/156.pdf",
+    "sha256": "d5b490d2098b4e9122994cf1143da0638723bc80f8c988c5ada2df5691b04962",
+    "pages": 155,
+    "checked_at": "2026-11-29",
+    "description": "Открытый PDF университета. Поиск по тексту; учебные модели требуют проверки применимости к оборудованию."
+  },
+  {
+    "id": "ulstu-substation",
+    "title": "Проектирование электрических подстанций",
+    "authors": "Ю. П. Свиридов, С. М. Пестов (сост.)",
+    "university": "УлГТУ",
+    "year": 2015,
+    "departments": [
+      "energy"
+    ],
+    "url": "https://lib.ulstu.ru/venec/2016/27.pdf",
+    "download_url": "https://lib.ulstu.ru/venec/2016/27.pdf",
+    "sha256": "81ef2acb889894f91d5c2596499b465f3ddc05cbc8c12234407953db7bc58bd4",
+    "pages": 28,
+    "checked_at": "2026-11-29",
+    "description": "Открытый PDF университета. Поиск по тексту; учебные модели требуют проверки применимости к оборудованию."
   }
 ]

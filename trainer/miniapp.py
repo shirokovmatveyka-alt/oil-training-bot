@@ -87,13 +87,24 @@ class MiniApp:
             digest=hashlib.sha256(credential.encode()).hexdigest()
             r=store.db.execute('SELECT uid FROM web_sessions WHERE digest=? AND expires>?',(digest,time.time())).fetchone()
             if not r:raise AuthError('Откройте приложение через бота')
-            uid=r[0];study=Study(store)
+            uid=r[0];study=Study(store);study.ensure(uid)
             if path=='/api/me' and handler.command=='GET':result=study.summary(uid)
             elif path=='/api/profile' and handler.command=='POST':
                 Profile(store).save(uid,body.get('full_name'),body.get('position'));result=study.summary(uid)
             elif path=='/api/preferences' and handler.command=='POST':
                 Profile(store).preferences(uid,body.get('preferences'));result=study.summary(uid)
             elif path=='/api/department' and handler.command=='POST':result=study.department(uid,body.get('department'))
+            elif path=='/api/history' and handler.command=='POST':
+                from .results import Results
+                result=Results(store).history(uid,body.get('filter','all'),body.get('offset',0))
+            elif path=='/api/history/question' and handler.command=='POST':
+                from .results import Results
+                result=Results(store).question(uid,body.get('qid'))
+            elif path=='/api/history/exam' and handler.command=='POST':result=Exam(store).get(uid,body.get('id'))
+            elif path=='/api/assignments' and handler.command=='GET':
+                from .results import Results
+                result={'items':Results(store).assignments(uid)}
+            elif path=='/api/topic/reset' and handler.command=='POST':result=study.reset_topic(uid,body.get('topic'),body.get('confirmed'))
             elif path=='/api/lesson' and handler.command=='POST':result=study.start(uid,body.get('topic'),body.get('replay',False))
             elif path=='/api/lesson/view' and handler.command=='POST':
                 s=study.session(uid)

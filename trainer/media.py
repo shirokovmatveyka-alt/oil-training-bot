@@ -1,4 +1,5 @@
 import json
+import mimetypes
 import secrets
 import time
 from pathlib import Path
@@ -13,7 +14,9 @@ class MediaAPI(API):
         body=bytearray()
         for key,value in fields.items():
             body.extend(f'--{boundary}\r\nContent-Disposition: form-data; name="{key}"\r\n\r\n{value}\r\n'.encode())
-        body.extend(f'--{boundary}\r\nContent-Disposition: form-data; name="{file_field}"; filename="card.png"\r\nContent-Type: image/png\r\n\r\n'.encode())
+        filename=Path(path).name
+        mime=mimetypes.guess_type(filename)[0] or 'application/octet-stream'
+        body.extend(f'--{boundary}\r\nContent-Disposition: form-data; name="{file_field}"; filename="{filename}"\r\nContent-Type: {mime}\r\n\r\n'.encode())
         body.extend(Path(path).read_bytes());body.extend(f'\r\n--{boundary}--\r\n'.encode())
         headers={'Content-Type':'multipart/form-data; boundary='+boundary}
         if auth:
@@ -22,11 +25,11 @@ class MediaAPI(API):
             with urlopen(Request(url,data=bytes(body),headers=headers,method='POST'),context=self.context,timeout=40) as r:
                 result=json.load(r)
         except (HTTPError,URLError,OSError,ValueError) as exc:
-            raise APIError('Загрузка изображения: '+connection_error(exc)) from None
+            raise APIError('Загрузка файла: '+connection_error(exc)) from None
         if not isinstance(result,dict):
-            raise APIError('Загрузка изображения: API вернул не JSON-объект')
+            raise APIError('Загрузка файла: API вернул не JSON-объект')
         if result.get('ok') is False:
-            raise APIError('API отклонил изображение')
+            raise APIError('API отклонил загрузку')
         return result
     def photo(self,uid,path,caption):
         wait=1.1-(time.monotonic()-self.last_send.get(uid,0))
@@ -57,6 +60,21 @@ class MediaAPI(API):
                         raise
         self.last_send[uid]=time.monotonic()
         return result
+    def document(self,uid,path,caption):
+        if self.platform=='telegram':
+            return self.multipart('https://api.telegram.org/bot'+self.token+'/sendDocument',{'chat_id':uid,'caption':caption[:900]},'document',path)
+        info=self.call('POST','uploads',{'type':'file'})
+        parsed=urlparse(info['url'])
+        if parsed.scheme!='https' or not parsed.hostname or not any(parsed.hostname.endswith('.'+domain) for domain in ('max.ru','okcdn.ru','mycdn.me')):
+            raise APIError('Неожиданный домен загрузки MAX')
+        uploaded=self.multipart(info['url'],{},'data',path)
+        token=uploaded.get('token') or info.get('token')
+        if not token:raise APIError('MAX не вернул токен файла')
+        for pause in (1,2,4):
+            time.sleep(pause)
+            try:return self.call('POST','messages',{'user_id':uid},{'text':caption[:900],'attachments':[{'type':'file','payload':{'token':token}}]})
+            except APIError:
+                if pause==4:raise
     def remove_secret_message(self,event):
         try:
             if self.platform=='telegram':

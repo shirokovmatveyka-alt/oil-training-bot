@@ -2,6 +2,7 @@ import json
 import sqlite3
 import hashlib
 import secrets
+import time
 from .catalog import fingerprint, validate
 
 DEFAULTS={'daily_count':5,'notifications':False,'open_join':True,
@@ -40,6 +41,12 @@ class Store:
         CREATE TABLE IF NOT EXISTS exams(id TEXT PRIMARY KEY,uid TEXT,department TEXT,started REAL,deadline REAL,
            snapshot TEXT,responses TEXT DEFAULT '{}',cursor INTEGER DEFAULT 0,status TEXT DEFAULT 'active',finished REAL);
         CREATE UNIQUE INDEX IF NOT EXISTS exam_active ON exams(uid) WHERE status='active';
+        CREATE TABLE IF NOT EXISTS user_activity(uid TEXT PRIMARY KEY,first_seen REAL,last_seen REAL);
+        CREATE TABLE IF NOT EXISTS learning_history(id TEXT PRIMARY KEY,uid TEXT,qid TEXT,topic TEXT,at REAL,score INTEGER,snapshot TEXT,selected TEXT);
+        CREATE INDEX IF NOT EXISTS history_user ON learning_history(uid,at);
+        CREATE TABLE IF NOT EXISTS rating_scores(uid TEXT,qid TEXT,points INTEGER,PRIMARY KEY(uid,qid));
+        CREATE TABLE IF NOT EXISTS exam_assignments(id TEXT PRIMARY KEY,uid TEXT,department TEXT,assigned REAL,due REAL,passed_exam TEXT);
+        CREATE INDEX IF NOT EXISTS assignment_user ON exam_assignments(uid,department);
         CREATE TABLE IF NOT EXISTS web_search_cache(query_hash TEXT PRIMARY KEY,response TEXT,expires REAL);
         CREATE TABLE IF NOT EXISTS web_search_usage(id INTEGER PRIMARY KEY,uid TEXT,created REAL);
         ''')
@@ -49,6 +56,12 @@ class Store:
                 if name not in fields:self.db.execute('ALTER TABLE practice_sessions ADD COLUMN '+name+' '+definition)
             # Existing v3 sessions resume at the next unanswered question.
             if 'cursor' not in fields:self.db.execute('UPDATE practice_sessions SET cursor=idx')
+            self.db.execute('''INSERT INTO rating_scores(uid,qid,points) SELECT uid,qid,CASE score WHEN 2 THEN 10 WHEN 1 THEN 4 ELSE 0 END FROM answers WHERE 1
+                ON CONFLICT(uid,qid) DO UPDATE SET points=MAX(points,excluded.points)''')
+            now=time.time()
+            self.db.execute('''INSERT INTO exam_assignments(id,uid,department,assigned,due)
+                SELECT 'initial-'||u.uid||'-'||u.department,u.uid,u.department,?,? FROM users u
+                WHERE u.department IS NOT NULL AND NOT EXISTS(SELECT 1 FROM exam_assignments a WHERE a.uid=u.uid AND a.department=u.department)''',(now,now+7*86400))
             for k,v in DEFAULTS.items():
                 self.db.execute('INSERT OR IGNORE INTO settings VALUES(?,?)',(k,json.dumps(v)))
     def get(self,key,default=None):

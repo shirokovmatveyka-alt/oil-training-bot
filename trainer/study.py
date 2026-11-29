@@ -2,6 +2,7 @@
 import json
 import random
 import secrets
+import time
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -16,24 +17,28 @@ class Study:
         self.clock=clock or (lambda:datetime.now(TZ))
     def day(self):
         return self.clock().astimezone(TZ).date().isoformat()
-    def ensure(self,uid):
+    def ensure(self,uid,track=True):
         if not isinstance(uid,str) or not uid.isascii() or not uid.isdigit() or len(uid)>20:
             raise StudyError('Некорректный профиль')
         with self.s.db:
             self.s.db.execute("INSERT OR IGNORE INTO users(uid,status,notify) VALUES(?,'approved',0)",(uid,))
             self.s.db.execute("UPDATE users SET status='approved',notify=0 WHERE uid=?",(uid,))
+            now=time.time()
+            if track:self.s.db.execute('INSERT INTO user_activity VALUES(?,?,?) ON CONFLICT(uid) DO UPDATE SET last_seen=excluded.last_seen',(uid,now,now))
         return self.s.user(uid)
     def department(self,uid,code):
         self.ensure(uid)
         if code not in self.s.departments(True): raise StudyError('Выберите доступный отдел')
         with self.s.db:
             self.s.db.execute('UPDATE users SET department=? WHERE uid=?',(code,uid))
+            from .results import Results
+            Results(self.s).assign(uid,code)
             self.s.db.execute('DELETE FROM practice_sessions WHERE uid=?',(uid,))
         return self.summary(uid)
     def session(self,uid):
         return self.s.db.execute('SELECT * FROM practice_sessions WHERE uid=?',(uid,)).fetchone()
-    def summary(self,uid):
-        user=self.ensure(uid);dep=user['department'];topics=[]
+    def summary(self,uid,track=True):
+        user=self.ensure(uid,track=track);dep=user['department'];topics=[]
         for tid,t in self.s.topics().items():
             if t['department']!=dep: continue
             r=self.s.db.execute('''SELECT COUNT(*) total,COUNT(a.qid) done,COALESCE(SUM(a.score),0) points
@@ -43,13 +48,31 @@ class Study:
         r=self.s.db.execute('''SELECT COUNT(*) n,COALESCE(SUM(score=2),0) first,COALESCE(SUM(score),0) points
             FROM answers WHERE uid=?''',(uid,)).fetchone()
         done=sum(t['done'] for t in topics);total=sum(t['total'] for t in topics)
+        with self.s.db:self.s.db.execute("UPDATE exams SET status='expired',finished=deadline WHERE uid=? AND status='active' AND deadline<=?",(uid,time.time()))
         active=self.session(uid)
         from .profile import Profile
         exams=self.s.db.execute("SELECT COUNT(*),COALESCE(MAX(finished),0) FROM exams WHERE uid=? AND status!='active'",(uid,)).fetchone()
-        return {'uid':uid,'department':dep,'topics':topics,'done':done,'total':total,
+        from .results import Results
+        rating=Results(self.s).points(uid)
+        return {'rating':rating,'uid':uid,'department':dep,'topics':topics,'done':done,'total':total,
                 'percent':round(done*100/total) if total else 0,'answered':r['n'],'first_try':r['first'],
                 'points':r['points'],'accuracy':round(r['first']*100/r['n']) if r['n'] else 0,
                 'has_active':bool(active and active['status']=='active'),'profile':Profile(self.s).get(uid),'exams_completed':exams[0]}
+    def reset_topic(self,uid,topic,confirmed=False):
+        user=self.ensure(uid)
+        if confirmed is not True:raise StudyError('Подтвердите сброс прогресса темы')
+        if topic not in self.s.topics() or self.s.topics()[topic]['department']!=user['department']:raise StudyError('Выберите тему своего отдела')
+        from .results import Results
+        with self.s.db:
+            self.s.db.execute('BEGIN IMMEDIATE')
+            # Save legacy completions before deleting the current-progress projection.
+            for row in self.s.db.execute('SELECT a.*,q.data FROM answers a JOIN questions q ON q.id=a.qid WHERE a.uid=? AND q.topic=?',(uid,topic)).fetchall():
+                q=json.loads(row['data'])
+                if not self.s.db.execute('SELECT 1 FROM learning_history WHERE uid=? AND qid=?',(uid,q['id'])).fetchone():Results(self.s).record(uid,'legacy-'+q['id'],0,q,row['score'],None)
+            self.s.db.execute('DELETE FROM answers WHERE uid=? AND qid IN (SELECT id FROM questions WHERE topic=?)',(uid,topic))
+            self.s.db.execute('DELETE FROM practice_sessions WHERE uid=?',(uid,))
+            self.s.audit(time.time(),uid,'topic_reset:'+topic)
+        return self.start(uid,topic,replay=True)
     def start(self,uid,topic=None,replay=False):
         user=self.ensure(uid);dep=user['department']
         if dep not in self.s.departments(True): raise StudyError('Сначала выберите свой отдел')
@@ -118,5 +141,7 @@ class Study:
             history=json.loads(s['history']);history[str(index)]=feedback
             self.s.db.execute('INSERT OR IGNORE INTO answers VALUES(?,?,?,?)',(uid,q['id'],self.day(),score))
             self.s.db.execute('INSERT INTO practice_attempts VALUES(?,?,?,?,?,?)',(uid,token,index,q['id'],score,self.day()))
+            from .results import Results
+            Results(self.s).record(uid,token,index,{**q,'first_wrong':q['options'][order[rejected[0]]] if rejected else None},score,q['options'][order[position]])
             self.s.db.execute("UPDATE practice_sessions SET idx=idx+1,cursor=idx+1,attempt=0,rejected='[]',history=?,status=? WHERE uid=?",(json.dumps(history), 'done' if complete else 'active',uid))
         return {**feedback,'lesson':self.current(uid)}

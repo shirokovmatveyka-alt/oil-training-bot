@@ -2,6 +2,7 @@
 from .study import Study,StudyError,TZ
 from .adapters import APIError
 from .profile import Profile
+import threading
 
 HOME=[[('Задания','lesson'),('Выбрать отдел','departments')],
       [('Мой прогресс','stats'),('Учебный план','plan')],
@@ -9,7 +10,7 @@ HOME=[[('Задания','lesson'),('Выбрать отдел','departments')],
 
 class Learning:
     def __init__(self,store,api,admins=(),clock=None,library=None,web_search=None):
-        self.s=store;self.api=api;self.study=Study(store,clock);self.library=library;self.web_search=web_search
+        self.s=store;self.api=api;self.study=Study(store,clock);self.library=library;self.web_search=web_search;self.admins=set(admins);self.async_exports=False;self.export_jobs=set();self.export_lock=threading.Lock()
     def session(self,uid):return self.study.session(uid)
     def send(self,uid,text,rows=None):return self.api.send(uid,text,rows)
     def home(self,uid):
@@ -17,6 +18,7 @@ class Learning:
         name=deps.get(user['department'],{}).get('name','Выберите отдел, чтобы подобрать учебный план')
         profile=Profile(self.s).get(uid)
         rows=list(HOME)
+        if uid in self.admins:rows.append([('Администратор','super:home')])
         launch=getattr(self.api,'launch_url',None)
         if launch:
             factory=getattr(self.api,'application_button',None)
@@ -42,6 +44,9 @@ class Learning:
         first=self.s.user(uid) is None
         self.study.ensure(uid)
         if len(text)>1500:return self.send(uid,'Сократите запрос до 180 символов.')
+        if text=='/admin' or text.startswith('super:'):
+            from .supervisor import Supervisor
+            return Supervisor(self).handle(uid,'super:home' if text=='/admin' else text)
         if text in ('/start','/menu','/cancel','home','open-app','Старт','Начать') or text.startswith('/start '):
             self.s.input(uid,'',None);return self.home(uid)
         if text in ('/id','id'):return self.send(uid,'Ваш ID: '+uid)
@@ -49,6 +54,9 @@ class Learning:
             self.s.input(uid,'profile:name',{'edit':True})
             return self.send(uid,'Введите ваши ФИО. Следующим сообщением запрошу должность. Изменения сохранятся и в мини-приложении.',[[('Главное меню','home')]])
         kind,data=self.s.input(uid)
+        if kind=='supervisor:search':
+            from .supervisor import Supervisor
+            return Supervisor(self).handle(uid,'super:query:'+text)
         if kind.startswith('profile:'):
             if text in ('lesson','departments','plan','stats','sources','exam') or text.startswith(('dept:','topic:','answer:')):
                 return self.send(uid,'Сначала заполните профиль: '+('введите ФИО.' if kind=='profile:name' else 'введите должность.'))
@@ -65,7 +73,11 @@ class Learning:
             self.study.department(uid,text[5:]);return self.send(uid,'Отдел выбран. Можно сразу начать занятие.',[[('Начать задания','lesson'),('Учебный план','plan')],[('Главное меню','home')]])
         if text in ('lesson','/lesson'):return self.lesson(uid)
         if text.startswith('topic:'):return self.lesson(uid,text[6:])
-        if text.startswith('repeat:'):return self.show(uid,self.study.start(uid,text[7:],replay=True))
+        if text.startswith('repeat:'):
+            tid=text[7:]
+            if tid not in self.s.topics():raise StudyError('Тема не найдена')
+            return self.send(uid,'Вы точно хотите сбросить прогресс темы «'+self.s.topics()[tid]['title']+'»? Все вопросы темы снова станут неразобранными. История попыток и заработанные рейтинговые баллы сохранятся.',[[('Да, сбросить прогресс','reset-topic:'+tid)],[('Отмена','plan')]])
+        if text.startswith('reset-topic:'):return self.show(uid,self.study.reset_topic(uid,text[12:],confirmed=True))
         if text in ('previous','next-view'):
             return self.show(uid,self.study.navigate(uid,-1 if text=='previous' else 1))
         if text in ('exam','/exam'):
@@ -83,7 +95,7 @@ class Learning:
         if text in ('stats','/stats'):
             p=self.study.summary(uid)
             return self.send(uid,f'Мой прогресс\n\n{p["profile"]["full_name"]}\n{p["profile"]["position"]}\n\nПо текущему отделу: {p["done"]} из {p["total"]} заданий · {p["percent"]}%\n'
-                f'Всего разобрано: {p["answered"]}\nС первого раза: {p["first_try"]}\nБаллы: {p["points"]}\n\n'
+                f'Всего разобрано: {p["answered"]}\nС первого раза: {p["first_try"]}\nРейтинговые баллы: {p["rating"]["total"]}\n\n'
                 'Прогресс сохраняется при смене отдела и перезапуске.',[[('Продолжить','lesson'),('Учебный план','plan')],[('Главное меню','home')]])
         if text in ('plan','/plan'):
             p=self.study.summary(uid)

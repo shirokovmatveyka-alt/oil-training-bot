@@ -1,0 +1,815 @@
+{
+  "version": "5.0.0",
+  "technical_departments": [
+    "transport",
+    "energy",
+    "mechanics",
+    "dispatch"
+  ],
+  "topics": 32,
+  "worked_cases": 160,
+  "new_questions": 800,
+  "minimum_per_topic": 30,
+  "cases": [
+    {
+      "id": "transport-01-case-01",
+      "topic": "transport-01",
+      "checks": 5
+    },
+    {
+      "id": "transport-01-case-02",
+      "topic": "transport-01",
+      "checks": 5
+    },
+    {
+      "id": "transport-01-case-03",
+      "topic": "transport-01",
+      "checks": 5
+    },
+    {
+      "id": "transport-01-case-04",
+      "topic": "transport-01",
+      "checks": 5
+    },
+    {
+      "id": "transport-01-case-05",
+      "topic": "transport-01",
+      "checks": 5
+    },
+    {
+      "id": "transport-02-case-01",
+      "topic": "transport-02",
+      "checks": 5
+    },
+    {
+      "id": "transport-02-case-02",
+      "topic": "transport-02",
+      "checks": 5
+    },
+    {
+      "id": "transport-02-case-03",
+      "topic": "transport-02",
+      "checks": 5
+    },
+    {
+      "id": "transport-02-case-04",
+      "topic": "transport-02",
+      "checks": 5
+    },
+    {
+      "id": "transport-02-case-05",
+      "topic": "transport-02",
+      "checks": 5
+    },
+    {
+      "id": "transport-03-case-01",
+      "topic": "transport-03",
+      "checks": 5
+    },
+    {
+      "id": "transport-03-case-02",
+      "topic": "transport-03",
+      "checks": 5
+    },
+    {
+      "id": "transport-03-case-03",
+      "topic": "transport-03",
+      "checks": 5
+    },
+    {
+      "id": "transport-03-case-04",
+      "topic": "transport-03",
+      "checks": 5
+    },
+    {
+      "id": "transport-03-case-05",
+      "topic": "transport-03",
+      "checks": 5
+    },
+    {
+      "id": "transport-04-case-01",
+      "topic": "transport-04",
+      "checks": 5
+    },
+    {
+      "id": "transport-04-case-02",
+      "topic": "transport-04",
+      "checks": 5
+    },
+    {
+      "id": "transport-04-case-03",
+      "topic": "transport-04",
+      "checks": 5
+    },
+    {
+      "id": "transport-04-case-04",
+      "topic": "transport-04",
+      "checks": 5
+    },
+    {
+      "id": "transport-04-case-05",
+      "topic": "transport-04",
+      "checks": 5
+    },
+    {
+      "id": "transport-05-case-01",
+      "topic": "transport-05",
+      "checks": 5
+    },
+    {
+      "id": "transport-05-case-02",
+      "topic": "transport-05",
+      "checks": 5
+    },
+    {
+      "id": "transport-05-case-03",
+      "topic": "transport-05",
+      "checks": 5
+    },
+    {
+      "id": "transport-05-case-04",
+      "topic": "transport-05",
+      "checks": 5
+    },
+    {
+      "id": "transport-05-case-05",
+      "topic": "transport-05",
+      "checks": 5
+    },
+    {
+      "id": "transport-06-case-01",
+      "topic": "transport-06",
+      "checks": 5
+    },
+    {
+      "id": "transport-06-case-02",
+      "topic": "transport-06",
+      "checks": 5
+    },
+    {
+      "id": "transport-06-case-03",
+      "topic": "transport-06",
+      "checks": 5
+    },
+    {
+      "id": "transport-06-case-04",
+      "topic": "transport-06",
+      "checks": 5
+    },
+    {
+      "id": "transport-06-case-05",
+      "topic": "transport-06",
+      "checks": 5
+    },
+    {
+      "id": "transport-07-case-01",
+      "topic": "transport-07",
+      "checks": 5
+    },
+    {
+      "id": "transport-07-case-02",
+      "topic": "transport-07",
+      "checks": 5
+    },
+    {
+      "id": "transport-07-case-03",
+      "topic": "transport-07",
+      "checks": 5
+    },
+    {
+      "id": "transport-07-case-04",
+      "topic": "transport-07",
+      "checks": 5
+    },
+    {
+      "id": "transport-07-case-05",
+      "topic": "transport-07",
+      "checks": 5
+    },
+    {
+      "id": "transport-08-case-01",
+      "topic": "transport-08",
+      "checks": 5
+    },
+    {
+      "id": "transport-08-case-02",
+      "topic": "transport-08",
+      "checks": 5
+    },
+    {
+      "id": "transport-08-case-03",
+      "topic": "transport-08",
+      "checks": 5
+    },
+    {
+      "id": "transport-08-case-04",
+      "topic": "transport-08",
+      "checks": 5
+    },
+    {
+      "id": "transport-08-case-05",
+      "topic": "transport-08",
+      "checks": 5
+    },
+    {
+      "id": "energy-01-case-01",
+      "topic": "energy-01",
+      "checks": 5
+    },
+    {
+      "id": "energy-01-case-02",
+      "topic": "energy-01",
+      "checks": 5
+    },
+    {
+      "id": "energy-01-case-03",
+      "topic": "energy-01",
+      "checks": 5
+    },
+    {
+      "id": "energy-01-case-04",
+      "topic": "energy-01",
+      "checks": 5
+    },
+    {
+      "id": "energy-01-case-05",
+      "topic": "energy-01",
+      "checks": 5
+    },
+    {
+      "id": "energy-02-case-01",
+      "topic": "energy-02",
+      "checks": 5
+    },
+    {
+      "id": "energy-02-case-02",
+      "topic": "energy-02",
+      "checks": 5
+    },
+    {
+      "id": "energy-02-case-03",
+      "topic": "energy-02",
+      "checks": 5
+    },
+    {
+      "id": "energy-02-case-04",
+      "topic": "energy-02",
+      "checks": 5
+    },
+    {
+      "id": "energy-02-case-05",
+      "topic": "energy-02",
+      "checks": 5
+    },
+    {
+      "id": "energy-03-case-01",
+      "topic": "energy-03",
+      "checks": 5
+    },
+    {
+      "id": "energy-03-case-02",
+      "topic": "energy-03",
+      "checks": 5
+    },
+    {
+      "id": "energy-03-case-03",
+      "topic": "energy-03",
+      "checks": 5
+    },
+    {
+      "id": "energy-03-case-04",
+      "topic": "energy-03",
+      "checks": 5
+    },
+    {
+      "id": "energy-03-case-05",
+      "topic": "energy-03",
+      "checks": 5
+    },
+    {
+      "id": "energy-04-case-01",
+      "topic": "energy-04",
+      "checks": 5
+    },
+    {
+      "id": "energy-04-case-02",
+      "topic": "energy-04",
+      "checks": 5
+    },
+    {
+      "id": "energy-04-case-03",
+      "topic": "energy-04",
+      "checks": 5
+    },
+    {
+      "id": "energy-04-case-04",
+      "topic": "energy-04",
+      "checks": 5
+    },
+    {
+      "id": "energy-04-case-05",
+      "topic": "energy-04",
+      "checks": 5
+    },
+    {
+      "id": "energy-05-case-01",
+      "topic": "energy-05",
+      "checks": 5
+    },
+    {
+      "id": "energy-05-case-02",
+      "topic": "energy-05",
+      "checks": 5
+    },
+    {
+      "id": "energy-05-case-03",
+      "topic": "energy-05",
+      "checks": 5
+    },
+    {
+      "id": "energy-05-case-04",
+      "topic": "energy-05",
+      "checks": 5
+    },
+    {
+      "id": "energy-05-case-05",
+      "topic": "energy-05",
+      "checks": 5
+    },
+    {
+      "id": "energy-06-case-01",
+      "topic": "energy-06",
+      "checks": 5
+    },
+    {
+      "id": "energy-06-case-02",
+      "topic": "energy-06",
+      "checks": 5
+    },
+    {
+      "id": "energy-06-case-03",
+      "topic": "energy-06",
+      "checks": 5
+    },
+    {
+      "id": "energy-06-case-04",
+      "topic": "energy-06",
+      "checks": 5
+    },
+    {
+      "id": "energy-06-case-05",
+      "topic": "energy-06",
+      "checks": 5
+    },
+    {
+      "id": "energy-07-case-01",
+      "topic": "energy-07",
+      "checks": 5
+    },
+    {
+      "id": "energy-07-case-02",
+      "topic": "energy-07",
+      "checks": 5
+    },
+    {
+      "id": "energy-07-case-03",
+      "topic": "energy-07",
+      "checks": 5
+    },
+    {
+      "id": "energy-07-case-04",
+      "topic": "energy-07",
+      "checks": 5
+    },
+    {
+      "id": "energy-07-case-05",
+      "topic": "energy-07",
+      "checks": 5
+    },
+    {
+      "id": "energy-08-case-01",
+      "topic": "energy-08",
+      "checks": 5
+    },
+    {
+      "id": "energy-08-case-02",
+      "topic": "energy-08",
+      "checks": 5
+    },
+    {
+      "id": "energy-08-case-03",
+      "topic": "energy-08",
+      "checks": 5
+    },
+    {
+      "id": "energy-08-case-04",
+      "topic": "energy-08",
+      "checks": 5
+    },
+    {
+      "id": "energy-08-case-05",
+      "topic": "energy-08",
+      "checks": 5
+    },
+    {
+      "id": "mechanics-01-case-01",
+      "topic": "mechanics-01",
+      "checks": 5
+    },
+    {
+      "id": "mechanics-01-case-02",
+      "topic": "mechanics-01",
+      "checks": 5
+    },
+    {
+      "id": "mechanics-01-case-03",
+      "topic": "mechanics-01",
+      "checks": 5
+    },
+    {
+      "id": "mechanics-01-case-04",
+      "topic": "mechanics-01",
+      "checks": 5
+    },
+    {
+      "id": "mechanics-01-case-05",
+      "topic": "mechanics-01",
+      "checks": 5
+    },
+    {
+      "id": "mechanics-02-case-01",
+      "topic": "mechanics-02",
+      "checks": 5
+    },
+    {
+      "id": "mechanics-02-case-02",
+      "topic": "mechanics-02",
+      "checks": 5
+    },
+    {
+      "id": "mechanics-02-case-03",
+      "topic": "mechanics-02",
+      "checks": 5
+    },
+    {
+      "id": "mechanics-02-case-04",
+      "topic": "mechanics-02",
+      "checks": 5
+    },
+    {
+      "id": "mechanics-02-case-05",
+      "topic": "mechanics-02",
+      "checks": 5
+    },
+    {
+      "id": "mechanics-03-case-01",
+      "topic": "mechanics-03",
+      "checks": 5
+    },
+    {
+      "id": "mechanics-03-case-02",
+      "topic": "mechanics-03",
+      "checks": 5
+    },
+    {
+      "id": "mechanics-03-case-03",
+      "topic": "mechanics-03",
+      "checks": 5
+    },
+    {
+      "id": "mechanics-03-case-04",
+      "topic": "mechanics-03",
+      "checks": 5
+    },
+    {
+      "id": "mechanics-03-case-05",
+      "topic": "mechanics-03",
+      "checks": 5
+    },
+    {
+      "id": "mechanics-04-case-01",
+      "topic": "mechanics-04",
+      "checks": 5
+    },
+    {
+      "id": "mechanics-04-case-02",
+      "topic": "mechanics-04",
+      "checks": 5
+    },
+    {
+      "id": "mechanics-04-case-03",
+      "topic": "mechanics-04",
+      "checks": 5
+    },
+    {
+      "id": "mechanics-04-case-04",
+      "topic": "mechanics-04",
+      "checks": 5
+    },
+    {
+      "id": "mechanics-04-case-05",
+      "topic": "mechanics-04",
+      "checks": 5
+    },
+    {
+      "id": "mechanics-05-case-01",
+      "topic": "mechanics-05",
+      "checks": 5
+    },
+    {
+      "id": "mechanics-05-case-02",
+      "topic": "mechanics-05",
+      "checks": 5
+    },
+    {
+      "id": "mechanics-05-case-03",
+      "topic": "mechanics-05",
+      "checks": 5
+    },
+    {
+      "id": "mechanics-05-case-04",
+      "topic": "mechanics-05",
+      "checks": 5
+    },
+    {
+      "id": "mechanics-05-case-05",
+      "topic": "mechanics-05",
+      "checks": 5
+    },
+    {
+      "id": "mechanics-06-case-01",
+      "topic": "mechanics-06",
+      "checks": 5
+    },
+    {
+      "id": "mechanics-06-case-02",
+      "topic": "mechanics-06",
+      "checks": 5
+    },
+    {
+      "id": "mechanics-06-case-03",
+      "topic": "mechanics-06",
+      "checks": 5
+    },
+    {
+      "id": "mechanics-06-case-04",
+      "topic": "mechanics-06",
+      "checks": 5
+    },
+    {
+      "id": "mechanics-06-case-05",
+      "topic": "mechanics-06",
+      "checks": 5
+    },
+    {
+      "id": "mechanics-07-case-01",
+      "topic": "mechanics-07",
+      "checks": 5
+    },
+    {
+      "id": "mechanics-07-case-02",
+      "topic": "mechanics-07",
+      "checks": 5
+    },
+    {
+      "id": "mechanics-07-case-03",
+      "topic": "mechanics-07",
+      "checks": 5
+    },
+    {
+      "id": "mechanics-07-case-04",
+      "topic": "mechanics-07",
+      "checks": 5
+    },
+    {
+      "id": "mechanics-07-case-05",
+      "topic": "mechanics-07",
+      "checks": 5
+    },
+    {
+      "id": "mechanics-08-case-01",
+      "topic": "mechanics-08",
+      "checks": 5
+    },
+    {
+      "id": "mechanics-08-case-02",
+      "topic": "mechanics-08",
+      "checks": 5
+    },
+    {
+      "id": "mechanics-08-case-03",
+      "topic": "mechanics-08",
+      "checks": 5
+    },
+    {
+      "id": "mechanics-08-case-04",
+      "topic": "mechanics-08",
+      "checks": 5
+    },
+    {
+      "id": "mechanics-08-case-05",
+      "topic": "mechanics-08",
+      "checks": 5
+    },
+    {
+      "id": "dispatch-01-case-01",
+      "topic": "dispatch-01",
+      "checks": 5
+    },
+    {
+      "id": "dispatch-01-case-02",
+      "topic": "dispatch-01",
+      "checks": 5
+    },
+    {
+      "id": "dispatch-01-case-03",
+      "topic": "dispatch-01",
+      "checks": 5
+    },
+    {
+      "id": "dispatch-01-case-04",
+      "topic": "dispatch-01",
+      "checks": 5
+    },
+    {
+      "id": "dispatch-01-case-05",
+      "topic": "dispatch-01",
+      "checks": 5
+    },
+    {
+      "id": "dispatch-02-case-01",
+      "topic": "dispatch-02",
+      "checks": 5
+    },
+    {
+      "id": "dispatch-02-case-02",
+      "topic": "dispatch-02",
+      "checks": 5
+    },
+    {
+      "id": "dispatch-02-case-03",
+      "topic": "dispatch-02",
+      "checks": 5
+    },
+    {
+      "id": "dispatch-02-case-04",
+      "topic": "dispatch-02",
+      "checks": 5
+    },
+    {
+      "id": "dispatch-02-case-05",
+      "topic": "dispatch-02",
+      "checks": 5
+    },
+    {
+      "id": "dispatch-03-case-01",
+      "topic": "dispatch-03",
+      "checks": 5
+    },
+    {
+      "id": "dispatch-03-case-02",
+      "topic": "dispatch-03",
+      "checks": 5
+    },
+    {
+      "id": "dispatch-03-case-03",
+      "topic": "dispatch-03",
+      "checks": 5
+    },
+    {
+      "id": "dispatch-03-case-04",
+      "topic": "dispatch-03",
+      "checks": 5
+    },
+    {
+      "id": "dispatch-03-case-05",
+      "topic": "dispatch-03",
+      "checks": 5
+    },
+    {
+      "id": "dispatch-04-case-01",
+      "topic": "dispatch-04",
+      "checks": 5
+    },
+    {
+      "id": "dispatch-04-case-02",
+      "topic": "dispatch-04",
+      "checks": 5
+    },
+    {
+      "id": "dispatch-04-case-03",
+      "topic": "dispatch-04",
+      "checks": 5
+    },
+    {
+      "id": "dispatch-04-case-04",
+      "topic": "dispatch-04",
+      "checks": 5
+    },
+    {
+      "id": "dispatch-04-case-05",
+      "topic": "dispatch-04",
+      "checks": 5
+    },
+    {
+      "id": "dispatch-05-case-01",
+      "topic": "dispatch-05",
+      "checks": 5
+    },
+    {
+      "id": "dispatch-05-case-02",
+      "topic": "dispatch-05",
+      "checks": 5
+    },
+    {
+      "id": "dispatch-05-case-03",
+      "topic": "dispatch-05",
+      "checks": 5
+    },
+    {
+      "id": "dispatch-05-case-04",
+      "topic": "dispatch-05",
+      "checks": 5
+    },
+    {
+      "id": "dispatch-05-case-05",
+      "topic": "dispatch-05",
+      "checks": 5
+    },
+    {
+      "id": "dispatch-06-case-01",
+      "topic": "dispatch-06",
+      "checks": 5
+    },
+    {
+      "id": "dispatch-06-case-02",
+      "topic": "dispatch-06",
+      "checks": 5
+    },
+    {
+      "id": "dispatch-06-case-03",
+      "topic": "dispatch-06",
+      "checks": 5
+    },
+    {
+      "id": "dispatch-06-case-04",
+      "topic": "dispatch-06",
+      "checks": 5
+    },
+    {
+      "id": "dispatch-06-case-05",
+      "topic": "dispatch-06",
+      "checks": 5
+    },
+    {
+      "id": "dispatch-07-case-01",
+      "topic": "dispatch-07",
+      "checks": 5
+    },
+    {
+      "id": "dispatch-07-case-02",
+      "topic": "dispatch-07",
+      "checks": 5
+    },
+    {
+      "id": "dispatch-07-case-03",
+      "topic": "dispatch-07",
+      "checks": 5
+    },
+    {
+      "id": "dispatch-07-case-04",
+      "topic": "dispatch-07",
+      "checks": 5
+    },
+    {
+      "id": "dispatch-07-case-05",
+      "topic": "dispatch-07",
+      "checks": 5
+    },
+    {
+      "id": "dispatch-08-case-01",
+      "topic": "dispatch-08",
+      "checks": 5
+    },
+    {
+      "id": "dispatch-08-case-02",
+      "topic": "dispatch-08",
+      "checks": 5
+    },
+    {
+      "id": "dispatch-08-case-03",
+      "topic": "dispatch-08",
+      "checks": 5
+    },
+    {
+      "id": "dispatch-08-case-04",
+      "topic": "dispatch-08",
+      "checks": 5
+    },
+    {
+      "id": "dispatch-08-case-05",
+      "topic": "dispatch-08",
+      "checks": 5
+    }
+  ]
+}

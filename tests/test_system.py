@@ -95,7 +95,7 @@ class SystemTests(unittest.TestCase):
         self.assertIsNotNone(self.app.session('82'));self.assertFalse(self.api.photos)
     def test_no_notifications_or_admin_menu(self):
         self.api.out.clear();self.app.tick();self.assertFalse(self.api.out)
-        self.app.handle('1','/admin');self.assertIn('Добро пожаловать',self.api.out[-1][1])
+        self.app.handle('1','/admin');self.assertIn('только назначенному администратору',self.api.out[-1][1])
     def test_source_diagram_is_sent_only_for_the_question_that_uses_it(self):
         self.app.study.start('1','transport-02')
         s=self.app.session('1');ids=json.loads(s['qids'])
@@ -134,7 +134,7 @@ class AdapterTests(unittest.TestCase):
             self.assertEqual(calls[0][0][1],endpoint)
             commands=calls[0][1]['payload']['commands']
             self.assertEqual(commands[0][field],'start')
-            self.assertNotIn('admin',[c[field] for c in commands])
+            self.assertIn('admin',[c[field] for c in commands])
     def test_private_only_and_callback(self):
         self.assertIsNone(normalize('telegram',{'message':{'chat':{'type':'group'}}}))
         e={'callback_query':{'id':'c','from':{'id':1},'message':{'chat':{'type':'private'}},'data':'home'}}
