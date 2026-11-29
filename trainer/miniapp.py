@@ -1,0 +1,104 @@
+"""MAX/Telegram signed launch authentication and the learning HTTP API."""
+import base64
+import hashlib
+import hmac
+import json
+import secrets
+import time
+from http.cookies import SimpleCookie
+from urllib.parse import parse_qsl,urlsplit
+from .catalog import ROOT
+from .repository import Store
+from .study import Study,StudyError
+
+class AuthError(ValueError): pass
+
+def validate_init(data,token,platform,now=None):
+    pairs=parse_qsl(data,keep_blank_values=True,max_num_fields=30)
+    if len({k for k,v in pairs})!=len(pairs):raise AuthError('Повторяющиеся параметры входа')
+    values=dict(pairs);given=values.pop('hash','')
+    key=hmac.new(b'WebAppData',token.encode(),hashlib.sha256).digest()
+    check='\n'.join(k+'='+v for k,v in sorted(values.items()))
+    expected=hmac.new(key,check.encode(),hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(expected,given):raise AuthError('Не удалось подтвердить вход')
+    stamp=int(values.get('auth_date','0'));now=time.time() if now is None else now
+    if stamp<now-3600 or stamp>now+30:raise AuthError('Откройте приложение заново через бота')
+    user=json.loads(values.get('user','{}'));uid=str(user.get('id',''))
+    if not uid.isascii() or not uid.isdigit() or len(uid)>20:raise AuthError('Неизвестный профиль')
+    return uid
+
+class MiniApp:
+    def __init__(self,path,library,token,secret,base_url,platform='max',secure=True):
+        self.path=path;self.library=library;self.token=token;self.secret=secret.encode()
+        self.base_url=base_url.rstrip('/');self.platform=platform;self.secure=secure
+    def launch_url(self,uid):
+        raw=json.dumps({'uid':uid,'exp':int(time.time())+900,'nonce':secrets.token_hex(16)},separators=(',',':')).encode()
+        payload=base64.urlsafe_b64encode(raw).decode().rstrip('=')
+        sig=hmac.new(self.secret,payload.encode(),hashlib.sha256).hexdigest()
+        return self.base_url+'/app/#launch='+payload+'.'+sig
+    def authenticate(self,body,db):
+        if body.get('init_data'):
+            uid=validate_init(body['init_data'],self.token,self.platform)
+        else:
+            launch=body.get('launch','');payload,sep,sig=launch.partition('.')
+            expected=hmac.new(self.secret,payload.encode(),hashlib.sha256).hexdigest()
+            if not sep or not hmac.compare_digest(sig,expected):raise AuthError('Откройте приложение кнопкой в боте')
+            info=json.loads(base64.urlsafe_b64decode(payload+'='*(-len(payload)%4)))
+            if info['exp']<time.time():raise AuthError('Ссылка устарела. Нажмите «Открыть обучение» в боте')
+            uid=info['uid'];digest=hashlib.sha256(launch.encode()).hexdigest()
+            with db:
+                db.execute('DELETE FROM used_launch WHERE expires<?',(time.time(),))
+                if db.execute('SELECT 1 FROM used_launch WHERE digest=?',(digest,)).fetchone():raise AuthError('Откройте новую ссылку в боте')
+                db.execute('INSERT INTO used_launch VALUES(?,?)',(digest,info['exp']))
+        session=secrets.token_urlsafe(32)
+        with db:
+            db.execute('DELETE FROM web_sessions WHERE expires<?',(time.time(),))
+            db.execute('INSERT INTO web_sessions VALUES(?,?,?)',(hashlib.sha256(session.encode()).hexdigest(),uid,time.time()+86400))
+        cookie='tn_session='+session+'; Path=/; HttpOnly; SameSite=Lax; Max-Age=86400'+('; Secure' if self.secure else '')
+        return uid,cookie,session
+    def handle(self,handler,path):
+        if not path.startswith('/api/'):return False
+        store=Store(self.path)
+        try:
+            if handler.command=='POST':
+                if handler.headers.get('X-Study-Request')!='1':raise AuthError('Неизвестный запрос')
+                origin=handler.headers.get('Origin')
+                if origin and origin!=self.base_url:raise AuthError('Неизвестный источник запроса')
+                if handler.headers.get('Transfer-Encoding'):raise ValueError('Недопустимый запрос')
+                n=int(handler.headers.get('Content-Length','0'))
+                if not 0<n<=20000:raise ValueError('Слишком большой запрос')
+                if handler.headers.get('Content-Type','').split(';')[0]!='application/json':raise ValueError('Нужен JSON')
+                body=json.loads(handler.rfile.read(n))
+                if not isinstance(body,dict):raise ValueError('Нужен JSON-объект')
+            else:body={}
+            if path=='/api/auth' and handler.command=='POST':
+                uid,cookie,session=self.authenticate(body,store.db)
+                handler.reply(200,{**Study(store).summary(uid),'session':session},{'Set-Cookie':cookie});return True
+            if path=='/api/catalog' and handler.command=='GET':
+                handler.reply(200,{'departments':store.departments(True),'books':self.library.books()});return True
+            cookies=SimpleCookie();cookies.load(handler.headers.get('Cookie',''))
+            session=cookies.get('tn_session')
+            bearer=handler.headers.get('Authorization','')
+            credential=bearer[6:] if bearer.startswith('Study ') else (session.value if session else '')
+            digest=hashlib.sha256(credential.encode()).hexdigest()
+            r=store.db.execute('SELECT uid FROM web_sessions WHERE digest=? AND expires>?',(digest,time.time())).fetchone()
+            if not r:raise AuthError('Откройте приложение через бота')
+            uid=r[0];study=Study(store)
+            if path=='/api/me' and handler.command=='GET':result=study.summary(uid)
+            elif path=='/api/department' and handler.command=='POST':result=study.department(uid,body.get('department'))
+            elif path=='/api/lesson' and handler.command=='POST':result=study.start(uid,body.get('topic'))
+            elif path=='/api/answer' and handler.command=='POST':result=study.answer(uid,body.get('token'),body.get('index'),body.get('position'))
+            elif path=='/api/search' and handler.command=='POST':
+                if not isinstance(body.get('query'),str) or len(body['query'])>180:raise ValueError('Запрос должен быть короче 180 символов')
+                result={'results':self.library.search(body['query'],body.get('department') or None)}
+            else:handler.reply(404);return True
+            handler.reply(200,result)
+        except AuthError as exc:handler.reply(401,{'error':str(exc)})
+        except StudyError as exc:handler.reply(409,{'error':str(exc)})
+        except (ValueError,KeyError,TypeError):handler.reply(400,{'error':'Не удалось выполнить действие. Обновите экран и попробуйте ещё раз.'})
+        except Exception:
+            import logging
+            logging.exception('Ошибка учебного HTTP API')
+            handler.reply(500,{'error':'Не удалось выполнить действие. Попробуйте ещё раз.'})
+        finally:store.close()
+        return True

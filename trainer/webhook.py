@@ -67,6 +67,7 @@ def event_key(event):
 class Inbox:
     def __init__(self,path,secret):
         self.path=str(path);self.secret=secret
+        self.changed=threading.Event()
         self.cipher=Fernet(base64.urlsafe_b64encode(hashlib.sha256(secret.encode()).digest()))
         with self.connect() as db:
             db.execute('''CREATE TABLE IF NOT EXISTS webhook_events(
@@ -92,6 +93,7 @@ class Inbox:
             if db.execute("SELECT COUNT(*) FROM webhook_events WHERE status='queued'").fetchone()[0]>=10000:
                 raise RuntimeError('Очередь Webhook заполнена')
             db.execute('INSERT OR IGNORE INTO webhook_events(event_key,payload,created,updated) VALUES(?,?,?,?)',(key,encrypted,now,now))
+        self.changed.set()
         return True
     def take(self):
         with self.connect() as db:
@@ -117,14 +119,45 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self,*args): pass  # No payloads, headers, passwords or tokens.
     def setup(self):
         super().setup();self.connection.settimeout(5)
-    def reply(self,status,body=None):
+    def reply(self,status,body=None,headers=None):
         raw=json.dumps(body or {'ok':status==200}).encode()
         self.send_response(status);self.send_header('Content-Type','application/json')
         self.send_header('Content-Length',str(len(raw)));self.send_header('Cache-Control','no-store')
+        for key,value in (headers or {}).items():self.send_header(key,value)
+        self.send_header('X-Content-Type-Options','nosniff')
+        self.send_header('Referrer-Policy','no-referrer')
         self.send_header('Connection','close');self.end_headers()
         if self.command!='HEAD': self.wfile.write(raw)
         self.close_connection=True
     def do_GET(self):
+        from urllib.parse import urlsplit
+        path=urlsplit(self.path).path
+        app=getattr(self.server,'miniapp',None)
+        if app and app.handle(self,path):return
+        if app and path.startswith('/assets/library/'):
+            from .catalog import ROOT
+            import mimetypes
+            target=(ROOT/path.lstrip('/')).resolve()
+            if not target.is_relative_to((ROOT/'assets/library').resolve()) or not target.is_file():return self.reply(404)
+            raw=target.read_bytes();self.send_response(200)
+            self.send_header('Content-Type',mimetypes.guess_type(target.name)[0] or 'application/octet-stream')
+            self.send_header('Content-Length',str(len(raw)));self.end_headers()
+            if self.command!='HEAD':self.wfile.write(raw)
+            return
+        if app and path.startswith('/app'):
+            from .catalog import ROOT
+            from pathlib import Path
+            import mimetypes
+            relative=path[5:] if path.startswith('/app/') else ''
+            target=(ROOT/'web'/(relative or 'index.html')).resolve()
+            if not target.is_relative_to((ROOT/'web').resolve()) or not target.is_file():return self.reply(404)
+            raw=target.read_bytes();self.send_response(200)
+            self.send_header('Content-Type',mimetypes.guess_type(target.name)[0] or 'application/octet-stream')
+            self.send_header('Content-Length',str(len(raw)));self.send_header('Cache-Control','no-cache')
+            self.send_header('Referrer-Policy','no-referrer');self.send_header('X-Content-Type-Options','nosniff')
+            self.end_headers()
+            if self.command!='HEAD':self.wfile.write(raw)
+            return
         if self.path in ('/','/health'):
             healthy=time.monotonic()-self.server.heartbeat()<180
             self.reply(200 if healthy else 503,{'ok':healthy,'service':'oil-training','mode':'webhook'})
@@ -133,6 +166,9 @@ class Handler(BaseHTTPRequestHandler):
         if self.path=='/webhook': self.reply(200)
         else: self.do_GET()
     def do_POST(self):
+        from urllib.parse import urlsplit
+        app=getattr(self.server,'miniapp',None)
+        if app and app.handle(self,urlsplit(self.path).path):return
         if self.path!='/webhook': return self.reply(404)
         supplied=self.headers.get('X-Max-Bot-Api-Secret','')
         if not hmac.compare_digest(supplied.encode(),self.server.secret.encode()): return self.reply(403)
@@ -157,9 +193,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(503)
         self.reply(200)
 
-def start_server(inbox,secret,port=3000,host='0.0.0.0',heartbeat=None):
+def start_server(inbox,secret,port=3000,host='0.0.0.0',heartbeat=None,miniapp=None):
     server=Server((host,port),Handler)
     server.inbox=inbox;server.secret=secret
+    server.miniapp=miniapp
     server.heartbeat=heartbeat or time.monotonic
     thread=threading.Thread(target=server.serve_forever,name='webhook-http',daemon=True)
     thread.start()

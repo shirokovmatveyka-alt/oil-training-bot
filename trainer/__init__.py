@@ -1,1 +1,1 @@
-"""Training bot: content, persistence, learning, admin and platform adapters."""
+"""Training chat, mini app, literature search and shared learning state."""

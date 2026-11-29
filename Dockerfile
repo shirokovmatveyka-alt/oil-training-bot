@@ -6,7 +6,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY app.py ./
 COPY trainer ./trainer
 COPY content ./content
-COPY assets ./assets
+COPY assets/certs ./assets/certs
+COPY assets/library ./assets/library
+COPY web ./web
 RUN mkdir -p /app/data
 EXPOSE 3000
 CMD ["python", "app.py"]

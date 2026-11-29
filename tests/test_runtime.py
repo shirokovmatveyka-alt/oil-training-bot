@@ -42,24 +42,23 @@ class RuntimeTests(unittest.TestCase):
         c=resolve({'TEMPLATE':'max','BOT_TOKEN':'primary-test-token','MAX_TOKEN':'different-test-token'})
         self.assertEqual(c.token,'primary-test-token')
         self.assertNotIn('primary-test-token',str(c.notices));self.assertNotIn('different-test-token',str(c.notices))
-    def test_first_visitor_cannot_claim_admin(self):
+    def test_new_visitor_can_learn_without_owner(self):
         with tempfile.TemporaryDirectory() as folder:
             store=Store(Path(folder)/'test.sqlite3');store.seed(load_seed());api=FakeAPI()
             try:
-                app=Learning(store,api,set(),lambda:datetime(2026,11,29,7,15,tzinfo=TZ))
-                app.handle('5','/start');app.handle('5','id')
-                self.assertIn('Ваш ID: 5',api.out[-1][1])
-                app.handle('5','adm:home');app.handle('5','0000')
-                self.assertFalse(app.admin.authenticated('5'))
-                self.assertEqual(store.user('5')['status'],'pending')
-            finally: store.close()
+                app=Learning(store,api,set())
+                app.handle('5','/start');app.handle('5','dept:energy');app.handle('5','lesson')
+                self.assertEqual(store.user('5')['status'],'approved')
+                self.assertIsNotNone(app.session('5'))
+                self.assertFalse(api.photos)
+            finally:store.close()
     def test_real_application_boots_with_only_host_max_token(self):
         # No external API requests: registration is disabled explicitly.
         with tempfile.TemporaryDirectory() as folder:
             env=os.environ.copy()
             for name in ('PLATFORM','TEMPLATE','BOT_TOKEN','MAX_BOT_TOKEN','MAX_TOKEN','TOKEN','ADMIN_IDS','ADMIN_ID','MAX_ADMIN_IDS','MODE','DOMAIN','WEBHOOK_SECRET','WEBHOOK_URL','CA_FILE','QUESTION_FEED_URL','CONTENT_API_KEY','CONTENT_MODEL'):
                 env.pop(name,None)
-            env.update(MAX_TOKEN='offline-test-token',DATA_DIR=folder,PORT='0',AUTO_REGISTER_WEBHOOK='0',PYTHONUNBUFFERED='1')
+            env.update(MAX_TOKEN='offline-test-token',DATA_DIR=folder,PORT='0',AUTO_REGISTER_WEBHOOK='0',LIBRARY_SYNC='0',PYTHONUNBUFFERED='1')
             process=subprocess.Popen([sys.executable,'app.py'],cwd=ROOT,env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
             output=[];selector=selectors.DefaultSelector();selector.register(process.stdout,selectors.EVENT_READ)
             try:

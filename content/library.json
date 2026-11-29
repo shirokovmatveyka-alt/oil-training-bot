@@ -1,0 +1,186 @@
+[
+  {
+    "id": "ulstu-hydraulics",
+    "title": "Гидравлика. Лабораторный практикум",
+    "authors": "О. В. Пазушкина",
+    "university": "УлГТУ",
+    "year": 2021,
+    "departments": [
+      "transport",
+      "dispatch",
+      "mechanics",
+      "quality"
+    ],
+    "url": "https://lib.ulstu.ru/venec/disk/2021/31.pdf",
+    "download_url": "https://lib.ulstu.ru/venec/disk/2021/31.pdf",
+    "sha256": "53aaa39802b0c738a7236cbaf9a500af7811d11b0e3d7a0194c17315a967255e",
+    "pages": 108,
+    "checked_at": "2026-11-29",
+    "description": "Открытый учебный текст. Поиск по страницам; ссылки ведут на PDF вуза."
+  },
+  {
+    "id": "ulstu-economics",
+    "title": "Экономика предприятия",
+    "authors": "М. Н. Кондратьева, Е. В. Баландина",
+    "university": "УлГТУ",
+    "year": 2011,
+    "departments": [
+      "economics",
+      "estimate",
+      "mechanics",
+      "energy"
+    ],
+    "url": "https://lib.ulstu.ru/venec/disk/2012/Kondratjeva.pdf",
+    "download_url": "https://lib.ulstu.ru/venec/disk/2012/Kondratjeva.pdf",
+    "sha256": "02ec5e08edce88f72fc284ba31f0ec6fccc17e1a75dac2b738a923bd38dc22cf",
+    "pages": 175,
+    "checked_at": "2026-11-29",
+    "description": "Открытый учебный текст. Поиск по страницам; ссылки ведут на PDF вуза."
+  },
+  {
+    "id": "spmi-estimate",
+    "title": "Ценообразование и сметное нормирование",
+    "authors": "О. А. Колесник",
+    "university": "Санкт-Петербургский горный университет",
+    "year": 2022,
+    "departments": [
+      "estimate",
+      "construction",
+      "economics"
+    ],
+    "url": "https://spmi.ru/sites/default/files/imci_images/univer/svedenia_jb_organizacii/metrek_baki/21.03.02-cenoobrazovanie-i-smetnoe-normirovanie-samostoyatelnaya-rabota.pdf",
+    "download_url": "https://spmi.ru/sites/default/files/imci_images/univer/svedenia_jb_organizacii/metrek_baki/21.03.02-cenoobrazovanie-i-smetnoe-normirovanie-samostoyatelnaya-rabota.pdf",
+    "sha256": "a6dbe3d0326c7e5f382047d9da455dee3f4da9dc9b659128d80c64b84070d789",
+    "pages": 27,
+    "checked_at": "2026-11-29",
+    "description": "Открытый учебный текст. Поиск по страницам; ссылки ведут на PDF вуза."
+  },
+  {
+    "id": "spmi-hydraulics",
+    "title": "Гидравлика, гидро- и пневмопривод",
+    "authors": "Д. В. Горленков, Н. А. Романова, Я. В. Кускова",
+    "university": "Санкт-Петербургский горный университет",
+    "year": 2020,
+    "departments": [
+      "transport",
+      "mechanics",
+      "automation"
+    ],
+    "url": "https://spmi.ru/sites/default/files/imci_images/univer/svedenia_jb_organizacii/metrek_baki/-23.03.03-gidravlika-gidro-i-pnevmoprivod-lr.pdf",
+    "download_url": "https://spmi.ru/sites/default/files/imci_images/univer/svedenia_jb_organizacii/metrek_baki/-23.03.03-gidravlika-gidro-i-pnevmoprivod-lr.pdf",
+    "sha256": "50bce86e74b8d82affda53b10e8d58d117fef0098e637c9954d44900d4dc9391",
+    "pages": 25,
+    "checked_at": "2026-11-29",
+    "description": "Открытый учебный текст. Поиск по страницам; ссылки ведут на PDF вуза."
+  },
+  {
+    "id": "gubkin-1",
+    "title": "Лурье М.В. Трубопроводный транспорт нефти и газа, 2021. Газовые разделы исключены из курса",
+    "authors": "",
+    "university": "РГУ нефти и газа имени И. М. Губкина",
+    "departments": [
+      "transport",
+      "dispatch"
+    ],
+    "url": "https://enb.gubkin.ru/content/25166",
+    "checked_at": "2026-11-29",
+    "description": "Карточка электронной нефтегазовой библиотеки. Доступность полного текста зависит от библиотеки.",
+    "access": "catalog"
+  },
+  {
+    "id": "gubkin-2",
+    "title": "Учебный полигон трубопроводного транспорта нефти",
+    "authors": "",
+    "university": "РГУ нефти и газа имени И. М. Губкина",
+    "departments": [
+      "transport",
+      "mechanics",
+      "quality"
+    ],
+    "url": "https://enb.gubkin.ru/content/20830",
+    "checked_at": "2026-11-29",
+    "description": "Карточка электронной нефтегазовой библиотеки. Доступность полного текста зависит от библиотеки.",
+    "access": "catalog"
+  },
+  {
+    "id": "gubkin-3",
+    "title": "Электротехника и электроника. Электропривод. Задачи и тесты",
+    "authors": "",
+    "university": "РГУ нефти и газа имени И. М. Губкина",
+    "departments": [
+      "energy"
+    ],
+    "url": "https://enb.gubkin.ru/content/21554",
+    "checked_at": "2026-11-29",
+    "description": "Карточка электронной нефтегазовой библиотеки. Доступность полного текста зависит от библиотеки.",
+    "access": "catalog"
+  },
+  {
+    "id": "gubkin-4",
+    "title": "Технологическая надежность магистральных трубопроводов",
+    "authors": "",
+    "university": "РГУ нефти и газа имени И. М. Губкина",
+    "departments": [
+      "transport",
+      "mechanics"
+    ],
+    "url": "https://enb.gubkin.ru/content/23046",
+    "checked_at": "2026-11-29",
+    "description": "Карточка электронной нефтегазовой библиотеки. Доступность полного текста зависит от библиотеки.",
+    "access": "catalog"
+  },
+  {
+    "id": "gubkin-5",
+    "title": "Автоматизация производственных процессов нефтяной и газовой промышленности",
+    "authors": "",
+    "university": "РГУ нефти и газа имени И. М. Губкина",
+    "departments": [
+      "automation"
+    ],
+    "url": "https://enb.gubkin.ru/content/16787",
+    "checked_at": "2026-11-29",
+    "description": "Карточка электронной нефтегазовой библиотеки. Доступность полного текста зависит от библиотеки.",
+    "access": "catalog"
+  },
+  {
+    "id": "gubkin-6",
+    "title": "Сооружение и ремонт магистральных трубопроводов",
+    "authors": "",
+    "university": "РГУ нефти и газа имени И. М. Губкина",
+    "departments": [
+      "construction"
+    ],
+    "url": "https://enb.gubkin.ru/content/25545",
+    "checked_at": "2026-11-29",
+    "description": "Карточка электронной нефтегазовой библиотеки. Доступность полного текста зависит от библиотеки.",
+    "access": "catalog"
+  },
+  {
+    "id": "gubkin-7",
+    "title": "Основы проектирования систем промышленной безопасности",
+    "authors": "",
+    "university": "РГУ нефти и газа имени И. М. Губкина",
+    "departments": [
+      "safety"
+    ],
+    "url": "https://enb.gubkin.ru/en/content/25404",
+    "checked_at": "2026-11-29",
+    "description": "Карточка электронной нефтегазовой библиотеки. Доступность полного текста зависит от библиотеки.",
+    "access": "catalog"
+  },
+  {
+    "id": "ugntu-electrical",
+    "title": "Основы электротехники",
+    "authors": "М. И. Хакимьянов, В. П. Лопатин",
+    "year": 2014,
+    "university": "ИДПО УГНТУ",
+    "departments": [
+      "energy",
+      "automation"
+    ],
+    "url": "https://ipkoil.ru/uml/elektronnye-izdaniya/avtomatizatsiya-i-elektroenergetika-neftegazovogo-proizvodstva/osnovy-elektrotekhniki.html",
+    "checked_at": "2026-11-29",
+    "description": "Электронный учебно-методический комплекс. На странице издания нет открытого полного PDF.",
+    "access": "catalog"
+  }
+]

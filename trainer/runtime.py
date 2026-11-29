@@ -57,6 +57,4 @@ def resolve(environ=None):
         else: invalid=True
     if invalid:
         notices.append('Некорректные элементы ADMIN_IDS пропущены; нужны числовые ID пользователей мессенджера.')
-    if not admins:
-        notices.append('Бот запускается без назначенного администратора. Команда /id доступна; полученный ID можно указать в ADMIN_IDS позже.')
     return Runtime(platform,mode,token,token_variable,frozenset(admins),tuple(notices))

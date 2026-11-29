@@ -60,7 +60,8 @@ class API:
                        **({'Authorization': self.token} if self.platform == 'max' else {})},
                       data=json.dumps(payload).encode() if payload is not None else None)
         try:
-            with urlopen(req, timeout=40, context=self.context) as response:
+            timeout=3 if endpoint in ('answers','answerCallbackQuery') else 30 if endpoint in ('updates','getUpdates') else 15
+            with urlopen(req, timeout=timeout, context=self.context) as response:
                 result = json.load(response)
         except (HTTPError, URLError, OSError, ValueError) as exc:
             raise APIError(connection_error(exc)) from None
@@ -71,18 +72,18 @@ class API:
         return result.get('result') if self.platform == 'telegram' else result
 
     def send(self, uid, text, rows=None):
-        wait = 1.1 - (time.monotonic() - self.last_send.get(uid, 0))
+        wait = 0.04 - (time.monotonic() - self.last_send.get(uid, 0))
         if wait > 0:
             time.sleep(wait)
         if self.platform == 'telegram':
             payload = {'chat_id': uid, 'text': text}
             if rows:
-                payload['reply_markup'] = {'inline_keyboard': [[{'text': t, 'callback_data': p} for t, p in row] for row in rows]}
+                payload['reply_markup'] = {'inline_keyboard': [[{'text':t,**({'web_app':{'url':p['url']}} if isinstance(p,dict) else {'callback_data':p})} for t,p in row] for row in rows]}
             result = self.call('POST', 'sendMessage', payload=payload)
         else:
             payload = {'text': text}
             if rows:
-                payload['attachments'] = [{'type': 'inline_keyboard', 'payload': {'buttons': [[{'type': 'callback', 'text': t, 'payload': p} for t, p in row] for row in rows]}}]
+                payload['attachments'] = [{'type': 'inline_keyboard', 'payload': {'buttons': [[{'text':t,**({'type':'link','url':p['url']} if isinstance(p,dict) else {'type':'callback','payload':p})} for t,p in row] for row in rows]}}]
             result = self.call('POST', 'messages', {'user_id': uid}, payload)
         self.last_send[uid] = time.monotonic()
         return result

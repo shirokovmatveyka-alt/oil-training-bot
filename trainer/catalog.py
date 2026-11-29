@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 def normalized(text):
-    return re.sub(r'[^а-яa-z0-9]+', ' ', text.casefold().replace('ё','е')).strip()
+    return re.sub(r'[\W_]+', ' ', text.casefold().replace('ё','е'),flags=re.UNICODE).strip()
 
 def fingerprint(text):
     return hashlib.sha256(normalized(text).encode()).hexdigest()
@@ -28,8 +28,10 @@ def validate(q, departments, topic_ids=None):
         raise ValueError('Нужны четыре варианта')
     if len({normalized(o) for o in options})!=4 or type(q['correct']) is not int or q['correct'] not in range(4):
         raise ValueError('Варианты или индекс ответа некорректны')
-    if not isinstance(q['image'],str) or not re.fullmatch(r'assets/[a-zA-Z0-9_-]+\.png',q['image']):
-        raise ValueError('Изображение должно быть локальной PNG-карточкой')
+    if q['image'] and (not isinstance(q['image'],str) or not re.fullmatch(r'assets/[a-zA-Z0-9_/-]+\.(png|jpg)',q['image']) or '..' in q['image']):
+        raise ValueError('Изображение должно быть локальным файлом источника')
+    if q['image'] and not q.get('image_source'):
+        raise ValueError('У иллюстрации должен быть указан источник')
     return q
 
 def is_similar(text, others):

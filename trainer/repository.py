@@ -4,8 +4,8 @@ import hashlib
 import secrets
 from .catalog import fingerprint, validate
 
-DEFAULTS={'start':'07:00','end':'08:00','daily_count':5,'notifications':True,'open_join':False,
-          'auto_publish':False,'replenish':True,'sync_hours':24}
+DEFAULTS={'daily_count':5,'notifications':False,'open_join':True,
+          'auto_publish':False,'replenish':False,'sync_hours':24}
 
 def password_hash(password,salt=None):
     salt=salt or secrets.token_hex(16)
@@ -31,11 +31,14 @@ class Store:
         CREATE TABLE IF NOT EXISTS inputs(uid TEXT PRIMARY KEY,kind TEXT,data TEXT);
         CREATE TABLE IF NOT EXISTS audit(at REAL,uid TEXT,action TEXT);
         CREATE INDEX IF NOT EXISTS question_selection ON questions(department,status,topic);
+        CREATE TABLE IF NOT EXISTS practice_sessions(uid TEXT PRIMARY KEY,day TEXT,token TEXT,qids TEXT,orders TEXT,
+           idx INTEGER DEFAULT 0,attempt INTEGER DEFAULT 0,rejected TEXT DEFAULT '[]',status TEXT DEFAULT 'active',topic TEXT);
+        CREATE TABLE IF NOT EXISTS web_sessions(digest TEXT PRIMARY KEY,uid TEXT,expires REAL);
+        CREATE TABLE IF NOT EXISTS used_launch(digest TEXT PRIMARY KEY,expires REAL);
         ''')
         with self.db:
             for k,v in DEFAULTS.items():
                 self.db.execute('INSERT OR IGNORE INTO settings VALUES(?,?)',(k,json.dumps(v)))
-            self.db.execute('INSERT OR IGNORE INTO settings VALUES(?,?)',('password',json.dumps(password_hash('0000'))))
     def get(self,key,default=None):
         r=self.db.execute('SELECT value FROM settings WHERE key=?',(key,)).fetchone()
         return json.loads(r[0]) if r else default
@@ -45,12 +48,15 @@ class Store:
     def seed(self,bank):
         with self.db:
             for code,data in bank['departments'].items():
-                self.db.execute('INSERT OR IGNORE INTO departments(code,data) VALUES(?,?)',(code,json.dumps(data,ensure_ascii=False)))
+                self.db.execute('''INSERT INTO departments(code,data) VALUES(?,?) ON CONFLICT(code)
+                    DO UPDATE SET data=excluded.data,enabled=1''',(code,json.dumps(data,ensure_ascii=False)))
             for uid,data in bank['topics'].items():
-                self.db.execute('INSERT OR IGNORE INTO topics VALUES(?,?)',(uid,json.dumps(data,ensure_ascii=False)))
+                self.db.execute('INSERT INTO topics VALUES(?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data',(uid,json.dumps(data,ensure_ascii=False)))
             for q in bank['questions']:
                 validate(q,bank['departments'],bank['topics'])
-                self.db.execute('INSERT OR IGNORE INTO questions VALUES(?,?,?,?,?,?)',(q['id'],q['department'],q['topic'],json.dumps(q,ensure_ascii=False),'published',fingerprint(q['text'])))
+                self.db.execute('''INSERT INTO questions VALUES(?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET
+                    department=excluded.department,topic=excluded.topic,data=excluded.data,
+                    status=excluded.status,fp=excluded.fp''',(q['id'],q['department'],q['topic'],json.dumps(q,ensure_ascii=False),q.get('status','published'),fingerprint(q['text'])))
     def departments(self,enabled=False):
         rows=self.db.execute('SELECT * FROM departments'+(' WHERE enabled=1' if enabled else '')).fetchall()
         return {r['code']:{**json.loads(r['data']),'enabled':bool(r['enabled'])} for r in rows}

@@ -95,6 +95,13 @@ class WebhookTests(unittest.TestCase):
     def test_unknown_event_ignored(self):
         self.assertEqual(self.request(event={'update_type':'not_subscribed'})[0],200)
         self.assertIsNone(self.inbox.take())
+    def test_native_start_immediately_sends_one_welcome_and_menu(self):
+        self.request(event={'update_type':'bot_started','timestamp':1795950000,'user':{'user_id':5}})
+        self.process()
+        self.assertEqual(len(self.api.out),1)
+        self.assertIn('Добро пожаловать',self.api.out[0][1])
+        self.assertIn('Задания',str(self.api.out[0][2]))
+        self.assertFalse(self.api.photos)
     def test_complete_learning_over_real_http(self):
         self.request(event=message());self.process()
         self.request(event=callback('department','dept:transport'));self.process()
