@@ -91,11 +91,14 @@ def main():
                     if url and not registered and stamp>=next_registration and os.getenv('AUTO_REGISTER_WEBHOOK','1')=='1':
                         from trainer.webhook import register
                         next_registration=stamp+60
+                        stage='проверка токена GET /me'
                         try:
-                            api.call('GET','me');register(api,url,secret);registered=True
+                            api.call('GET','me')
+                            stage='подписка Webhook'
+                            register(api,url,secret);registered=True
                             logging.info('Подписка MAX Webhook зарегистрирована и подтверждена')
                         except Exception as exc:
-                            logging.warning('Регистрация MAX Webhook не завершена (%s); повтор через 60 секунд',str(exc) if isinstance(exc,APIError) else type(exc).__name__)
+                            logging.warning('Регистрация MAX Webhook не завершена: %s (%s); повтор через 60 секунд',stage,str(exc) if isinstance(exc,APIError) else type(exc).__name__)
                     pending=inbox.take()
                     if not pending:
                         stop.wait(0.5);continue

@@ -1,8 +1,10 @@
 """Telegram and MAX HTTPS API, with private-dialog event normalization."""
 import json
 import logging
+import socket
 import ssl
 import time
+from pathlib import Path
 from urllib.request import Request,urlopen
 from urllib.parse import urlencode
 from urllib.error import HTTPError,URLError
@@ -12,10 +14,38 @@ class APIError(Exception):
     pass
 
 
+def connection_error(exc):
+    """Classify failures without logging URLs, credentials or remote response bodies."""
+    if isinstance(exc, HTTPError):
+        hints = {401: 'токен не принят API', 403: 'API запретил доступ',
+                 429: 'превышен лимит запросов', 503: 'API временно недоступен'}
+        return f'HTTP {exc.code}' + (': ' + hints[exc.code] if exc.code in hints else '')
+    reason = exc.reason if isinstance(exc, URLError) else exc
+    if isinstance(reason, ssl.SSLCertVerificationError):
+        return 'TLS: не удалось проверить сертификат сервера API'
+    if isinstance(reason, ssl.SSLError):
+        return 'TLS: ошибка защищённого соединения с API'
+    if isinstance(reason, socket.gaierror):
+        return 'DNS: хостинг не смог определить адрес сервера API'
+    if isinstance(reason, TimeoutError):
+        return 'Тайм-аут: сервер API не ответил за отведённое время'
+    if isinstance(reason, ConnectionRefusedError):
+        return 'Сеть: сервер отклонил подключение к API'
+    if isinstance(reason, (ValueError, UnicodeError)):
+        return 'Ответ API не является корректным JSON'
+    return 'Сеть: соединение с API прервано или недоступно'
+
+
 class API:
     def __init__(self, platform, token, ca=''):
         self.platform, self.token = platform, token
         self.context = ssl.create_default_context()
+        if platform == 'max':
+            # Required by MAX for platform-api2.max.ru. Scope the extra root to
+            # this client; retain normal root, hostname and expiry validation.
+            root = Path(__file__).resolve().parent.parent / 'assets/certs/russian_trusted_root_ca.pem'
+            self.context.load_verify_locations(cafile=str(root))
+            LOG.info('MAX TLS: сертификат Минцифры загружен; проверка HTTPS включена (2.1.2)')
         if ca:
             self.context.load_verify_locations(cafile=ca)
         self.last_send = {}
@@ -32,11 +62,10 @@ class API:
         try:
             with urlopen(req, timeout=40, context=self.context) as response:
                 result = json.load(response)
-        except HTTPError as exc:
-            # No URLs, response bodies or tokens in logs.
-            raise APIError(f'HTTP {exc.code}') from None
-        except (URLError, OSError, ValueError):
-            raise APIError('Сбой сети/сертификата/ответа API') from None
+        except (HTTPError, URLError, OSError, ValueError) as exc:
+            raise APIError(connection_error(exc)) from None
+        if not isinstance(result, dict):
+            raise APIError('Ответ API не является JSON-объектом')
         if result.get('ok') is False or result.get('success') is False:
             raise APIError('API отклонил запрос')
         return result.get('result') if self.platform == 'telegram' else result

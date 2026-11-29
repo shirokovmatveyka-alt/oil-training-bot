@@ -5,7 +5,7 @@ from pathlib import Path
 from urllib.request import Request,urlopen
 from urllib.error import HTTPError,URLError
 from urllib.parse import urlparse
-from .adapters import API,APIError
+from .adapters import API,APIError,connection_error
 
 class MediaAPI(API):
     def multipart(self,url,fields,file_field,path,auth=False):
@@ -21,8 +21,10 @@ class MediaAPI(API):
         try:
             with urlopen(Request(url,data=bytes(body),headers=headers,method='POST'),context=self.context,timeout=40) as r:
                 result=json.load(r)
-        except (HTTPError,URLError,OSError,ValueError):
-            raise APIError('Не удалось загрузить изображение') from None
+        except (HTTPError,URLError,OSError,ValueError) as exc:
+            raise APIError('Загрузка изображения: '+connection_error(exc)) from None
+        if not isinstance(result,dict):
+            raise APIError('Загрузка изображения: API вернул не JSON-объект')
         if result.get('ok') is False:
             raise APIError('API отклонил изображение')
         return result
