@@ -6,6 +6,7 @@ from pathlib import Path
 from trainer.catalog import ROOT,load_seed,validate,fingerprint
 from trainer.repository import Store
 from trainer.study import Study,StudyError,TZ
+from trainer.profile import Profile
 from trainer.learning import Learning
 from trainer.adapters import normalize,API
 from unittest.mock import patch
@@ -22,6 +23,7 @@ class SystemTests(unittest.TestCase):
         self.s=Store(self.path);self.s.seed(BANK);self.api=FakeAPI()
         self.now=datetime(2026,11,29,23,59,tzinfo=TZ)
         self.app=Learning(self.s,self.api,clock=lambda:self.now)
+        Profile(self.s).save('1','Иванов Иван Иванович','Инженер')
         self.app.handle('1','/start');self.app.handle('1','dept:transport')
     def tearDown(self):self.s.close();self.tmp.cleanup()
     def answer(self,good=True,uid='1'):
@@ -59,7 +61,7 @@ class SystemTests(unittest.TestCase):
         for hour in (0,6,8,23):
             self.now=self.now.replace(hour=hour)
             for n,dep in enumerate(BANK['departments'],20):
-                uid=str(n);self.app.handle(uid,'/start');self.app.handle(uid,'dept:'+dep);self.app.handle(uid,'lesson')
+                uid=str(n);Profile(self.s).save(uid,'Петров Пётр Петрович','Инженер');self.app.handle(uid,'/start');self.app.handle(uid,'dept:'+dep);self.app.handle(uid,'lesson')
                 self.assertEqual(self.app.session(uid)['status'],'active')
     def test_continuous_batches_no_daily_limit_and_persistence(self):
         for _ in range(2):
@@ -89,7 +91,7 @@ class SystemTests(unittest.TestCase):
         self.answer();p=self.app.study.summary('1');self.assertEqual(p['done'],1)
     def test_old_schedule_and_pending_setting_are_ignored(self):
         self.s.set('start','07:00');self.s.set('end','08:00');self.s.set('open_join',False)
-        self.app.handle('82','/start');self.app.handle('82','dept:quality');self.app.handle('82','lesson')
+        Profile(self.s).save('82','Сидоров Иван','Механик');self.app.handle('82','/start');self.app.handle('82','dept:quality');self.app.handle('82','lesson')
         self.assertIsNotNone(self.app.session('82'));self.assertFalse(self.api.photos)
     def test_no_notifications_or_admin_menu(self):
         self.api.out.clear();self.app.tick();self.assertFalse(self.api.out)
@@ -98,7 +100,7 @@ class SystemTests(unittest.TestCase):
         self.app.study.start('1','transport-02')
         s=self.app.session('1');ids=json.loads(s['qids'])
         index=ids.index('source-2026-12')
-        with self.s.db:self.s.db.execute('UPDATE practice_sessions SET idx=? WHERE uid=?',(index,'1'))
+        with self.s.db:self.s.db.execute('UPDATE practice_sessions SET idx=?,cursor=? WHERE uid=?',(index,index,'1'))
         self.app.handle('1','lesson')
         self.assertEqual(len(self.api.photos),1)
         self.assertTrue(Path(self.api.photos[0][1]).is_file())

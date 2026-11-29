@@ -35,8 +35,20 @@ class Store:
            idx INTEGER DEFAULT 0,attempt INTEGER DEFAULT 0,rejected TEXT DEFAULT '[]',status TEXT DEFAULT 'active',topic TEXT);
         CREATE TABLE IF NOT EXISTS web_sessions(digest TEXT PRIMARY KEY,uid TEXT,expires REAL);
         CREATE TABLE IF NOT EXISTS used_launch(digest TEXT PRIMARY KEY,expires REAL);
+        CREATE TABLE IF NOT EXISTS user_profiles(uid TEXT PRIMARY KEY,full_name TEXT DEFAULT '',position TEXT DEFAULT '',preferences TEXT DEFAULT '{}');
+        CREATE TABLE IF NOT EXISTS practice_attempts(uid TEXT,token TEXT,idx INTEGER,qid TEXT,score INTEGER,day TEXT,PRIMARY KEY(uid,token,idx));
+        CREATE TABLE IF NOT EXISTS exams(id TEXT PRIMARY KEY,uid TEXT,department TEXT,started REAL,deadline REAL,
+           snapshot TEXT,responses TEXT DEFAULT '{}',cursor INTEGER DEFAULT 0,status TEXT DEFAULT 'active',finished REAL);
+        CREATE UNIQUE INDEX IF NOT EXISTS exam_active ON exams(uid) WHERE status='active';
+        CREATE TABLE IF NOT EXISTS web_search_cache(query_hash TEXT PRIMARY KEY,response TEXT,expires REAL);
+        CREATE TABLE IF NOT EXISTS web_search_usage(id INTEGER PRIMARY KEY,uid TEXT,created REAL);
         ''')
         with self.db:
+            fields={r[1] for r in self.db.execute('PRAGMA table_info(practice_sessions)')}
+            for name,definition in [('history',"TEXT DEFAULT '{}'"),('replay','INTEGER DEFAULT 0'),('cursor','INTEGER DEFAULT 0')]:
+                if name not in fields:self.db.execute('ALTER TABLE practice_sessions ADD COLUMN '+name+' '+definition)
+            # Existing v3 sessions resume at the next unanswered question.
+            if 'cursor' not in fields:self.db.execute('UPDATE practice_sessions SET cursor=idx')
             for k,v in DEFAULTS.items():
                 self.db.execute('INSERT OR IGNORE INTO settings VALUES(?,?)',(k,json.dumps(v)))
     def get(self,key,default=None):

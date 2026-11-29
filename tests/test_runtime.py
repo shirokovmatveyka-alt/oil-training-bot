@@ -12,6 +12,7 @@ from datetime import datetime
 from trainer.catalog import ROOT,load_seed
 from trainer.learning import Learning,TZ
 from trainer.repository import Store
+from trainer.profile import Profile
 from trainer.runtime import ConfigError,resolve
 from test_system import FakeAPI
 
@@ -47,6 +48,7 @@ class RuntimeTests(unittest.TestCase):
             store=Store(Path(folder)/'test.sqlite3');store.seed(load_seed());api=FakeAPI()
             try:
                 app=Learning(store,api,set())
+                Profile(store).save('5','Иванов Иван','Инженер')
                 app.handle('5','/start');app.handle('5','dept:energy');app.handle('5','lesson')
                 self.assertEqual(store.user('5')['status'],'approved')
                 self.assertIsNotNone(app.session('5'))

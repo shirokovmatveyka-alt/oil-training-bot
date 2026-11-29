@@ -44,41 +44,57 @@ class Study:
             FROM answers WHERE uid=?''',(uid,)).fetchone()
         done=sum(t['done'] for t in topics);total=sum(t['total'] for t in topics)
         active=self.session(uid)
+        from .profile import Profile
+        exams=self.s.db.execute("SELECT COUNT(*),COALESCE(MAX(finished),0) FROM exams WHERE uid=? AND status!='active'",(uid,)).fetchone()
         return {'uid':uid,'department':dep,'topics':topics,'done':done,'total':total,
                 'percent':round(done*100/total) if total else 0,'answered':r['n'],'first_try':r['first'],
                 'points':r['points'],'accuracy':round(r['first']*100/r['n']) if r['n'] else 0,
-                'has_active':bool(active and active['status']=='active')}
-    def start(self,uid,topic=None):
+                'has_active':bool(active and active['status']=='active'),'profile':Profile(self.s).get(uid),'exams_completed':exams[0]}
+    def start(self,uid,topic=None,replay=False):
         user=self.ensure(uid);dep=user['department']
         if dep not in self.s.departments(True): raise StudyError('Сначала выберите свой отдел')
         if topic and (topic not in self.s.topics() or self.s.topics()[topic]['department']!=dep):
             raise StudyError('Эта тема относится к другому отделу')
+        if type(replay) is not bool or (replay and not topic):raise StudyError('Для повторения выберите тему')
         # Serialize session creation with submissions from another tab or chat.
         with self.s.db:
             self.s.db.execute('BEGIN IMMEDIATE')
             active=self.session(uid)
-            if active and active['status']=='active' and (not topic or active['topic']==topic):
+            if not replay and active and active['status']=='active' and (not topic or active['topic']==topic):
                 return self.current(uid)
             rows=self.s.db.execute('''SELECT q.id FROM questions q WHERE q.department=? AND q.status='published'
-                AND (? IS NULL OR q.topic=?) AND NOT EXISTS(SELECT 1 FROM answers a WHERE a.uid=? AND a.qid=q.id)
-                ORDER BY q.topic,q.id LIMIT 5''',(dep,topic,topic,uid)).fetchall()
+                AND (? IS NULL OR q.topic=?) AND (? OR NOT EXISTS(SELECT 1 FROM answers a WHERE a.uid=? AND a.qid=q.id))
+                ORDER BY q.topic,q.id LIMIT ?''',(dep,topic,topic,replay,uid,1000 if replay else 5)).fetchall()
             if not rows: return {'complete':True,'question':None}
             qids=[r[0] for r in rows];orders=[random.sample(range(4),4) for _ in qids]
-            self.s.db.execute('''INSERT OR REPLACE INTO practice_sessions(uid,day,token,qids,orders,topic)
-                VALUES(?,?,?,?,?,?)''',(uid,self.day(),secrets.token_hex(12),json.dumps(qids),json.dumps(orders),topic))
+            self.s.db.execute('''INSERT OR REPLACE INTO practice_sessions(uid,day,token,qids,orders,topic,replay)
+                VALUES(?,?,?,?,?,?,?)''',(uid,self.day(),secrets.token_hex(12),json.dumps(qids),json.dumps(orders),topic,int(replay)))
         return self.current(uid)
-    def current(self,uid):
+    def current(self,uid,index=None):
         s=self.session(uid)
-        if not s or s['status']!='active': return {'complete':True,'question':None}
-        ids=json.loads(s['qids']);q=self.s.question(ids[s['idx']])
+        if not s:return {'complete':True,'question':None,'has_history':False}
+        ids=json.loads(s['qids']);cursor=s['cursor'] if index is None else index
+        common={'token':s['token'],'index':cursor,'count':len(ids),'replay':bool(s['replay']),'has_history':bool(s['idx']),'can_previous':cursor>0}
+        if cursor>=len(ids):return {**common,'complete':True,'question':None}
+        q=self.s.question(ids[cursor])
         if not q: raise StudyError('Вопрос обновлён. Откройте новое занятие')
-        order=json.loads(s['orders'])[s['idx']]
-        return {'complete':False,'token':s['token'],'index':s['idx'],'count':len(ids),'question':{
+        order=json.loads(s['orders'])[cursor];reviewed=cursor<s['idx']
+        history=json.loads(s['history']).get(str(cursor)) if reviewed else None
+        if reviewed and not history:
+            history={'correct_text':q['options'][q['correct']],'explanation':q['explanation'],'source':q['source'],'source_refs':q.get('source_refs',[])}
+        return {**common,'complete':False,'reviewed':reviewed,'feedback':history,'can_next':cursor<s['idx'],'question':{
             'id':q['id'],'title':self.s.topics()[q['topic']]['title'],'text':q['text'],
-            'options':[q['options'][i] for i in order],'rejected':json.loads(s['rejected']),
-            'hint':q['hint'] if s['attempt'] else None,
+            'options':[q['options'][i] for i in order],'rejected':[] if reviewed else json.loads(s['rejected']),
+            'hint':q['hint'] if s['attempt'] and not reviewed else None,
             'image':('/'+q['image']) if q.get('image') and q.get('image_source') else None,
             'source_refs':q.get('source_refs',[]),'source':q['source']}}
+    def navigate(self,uid,delta):
+        if type(delta) is not int or delta not in (-1,1):raise StudyError('Неизвестное направление')
+        s=self.session(uid)
+        if not s:raise StudyError('Сначала откройте занятие')
+        cursor=max(0,min(s['idx'],s['cursor']+delta))
+        with self.s.db:self.s.db.execute('UPDATE practice_sessions SET cursor=? WHERE uid=?',(cursor,uid))
+        return self.current(uid,index=cursor)
     def answer(self,uid,token,index,position):
         self.ensure(uid)
         if type(index) is not int or type(position) is not int or position not in range(4):
@@ -86,7 +102,7 @@ class Study:
         with self.s.db:
             self.s.db.execute('BEGIN IMMEDIATE')
             s=self.session(uid)
-            if not s or s['status']!='active' or token!=s['token'] or index!=s['idx']:
+            if not s or s['status']!='active' or token!=s['token'] or index!=s['idx'] or index!=s['cursor']:
                 raise StudyError('Этот ответ уже обработан. Продолжите текущее занятие')
             rejected=json.loads(s['rejected'])
             if position in rejected: raise StudyError('Этот вариант уже исключён')
@@ -97,8 +113,10 @@ class Study:
                 return {'retry':True,'correct':False,'hint':q['hint'],'lesson':self.current(uid)}
             score=2 if correct and s['attempt']==0 else 1 if correct else 0
             complete=index+1>=len(ids)
+            feedback={'retry':False,'correct':correct,'correct_text':q['options'][q['correct']],
+                      'explanation':q['explanation'],'source':q['source'],'source_refs':q.get('source_refs',[]),'score':score,'selected':position}
+            history=json.loads(s['history']);history[str(index)]=feedback
             self.s.db.execute('INSERT OR IGNORE INTO answers VALUES(?,?,?,?)',(uid,q['id'],self.day(),score))
-            self.s.db.execute("UPDATE practice_sessions SET idx=idx+1,attempt=0,rejected='[]',status=? WHERE uid=?",('done' if complete else 'active',uid))
-        return {'retry':False,'correct':correct,'correct_text':q['options'][q['correct']],
-                'explanation':q['explanation'],'source':q['source'],'source_refs':q.get('source_refs',[]),
-                'score':score,'lesson':self.current(uid)}
+            self.s.db.execute('INSERT INTO practice_attempts VALUES(?,?,?,?,?,?)',(uid,token,index,q['id'],score,self.day()))
+            self.s.db.execute("UPDATE practice_sessions SET idx=idx+1,cursor=idx+1,attempt=0,rejected='[]',history=?,status=? WHERE uid=?",(json.dumps(history), 'done' if complete else 'active',uid))
+        return {**feedback,'lesson':self.current(uid)}

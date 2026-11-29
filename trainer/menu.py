@@ -2,6 +2,7 @@
 COMMANDS=[('start','Старт — приветствие и меню'),('lesson','Начать задания'),
           ('courses','Выбрать отдел'),('stats','Мой прогресс'),
           ('plan','Учебный план'),('search','Поиск по литературе')]
+COMMANDS.extend([('exam','Экзамен — 10 вопросов за 15 минут'),('profile','ФИО и должность')])
 
 def configure_menu(api,app_url=''):
     if api.platform=='max':

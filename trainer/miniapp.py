@@ -10,6 +10,9 @@ from urllib.parse import parse_qsl,urlsplit
 from .catalog import ROOT
 from .repository import Store
 from .study import Study,StudyError
+from .profile import Profile
+from .exam import Exam
+from .web_search import WebSearch
 
 class AuthError(ValueError): pass
 
@@ -28,9 +31,10 @@ def validate_init(data,token,platform,now=None):
     return uid
 
 class MiniApp:
-    def __init__(self,path,library,token,secret,base_url,platform='max',secure=True):
+    def __init__(self,path,library,token,secret,base_url,platform='max',secure=True,web_search=None):
         self.path=path;self.library=library;self.token=token;self.secret=secret.encode()
         self.base_url=base_url.rstrip('/');self.platform=platform;self.secure=secure
+        self.web_search=web_search or WebSearch(path)
     def launch_url(self,uid):
         raw=json.dumps({'uid':uid,'exp':int(time.time())+900,'nonce':secrets.token_hex(16)},separators=(',',':')).encode()
         payload=base64.urlsafe_b64encode(raw).decode().rstrip('=')
@@ -75,7 +79,7 @@ class MiniApp:
                 uid,cookie,session=self.authenticate(body,store.db)
                 handler.reply(200,{**Study(store).summary(uid),'session':session},{'Set-Cookie':cookie});return True
             if path=='/api/catalog' and handler.command=='GET':
-                handler.reply(200,{'departments':store.departments(True),'books':self.library.books()});return True
+                handler.reply(200,{'departments':store.departments(True),'books':self.library.books(),'web_search_available':self.web_search.enabled});return True
             cookies=SimpleCookie();cookies.load(handler.headers.get('Cookie',''))
             session=cookies.get('tn_session')
             bearer=handler.headers.get('Authorization','')
@@ -85,12 +89,26 @@ class MiniApp:
             if not r:raise AuthError('Откройте приложение через бота')
             uid=r[0];study=Study(store)
             if path=='/api/me' and handler.command=='GET':result=study.summary(uid)
+            elif path=='/api/profile' and handler.command=='POST':
+                Profile(store).save(uid,body.get('full_name'),body.get('position'));result=study.summary(uid)
+            elif path=='/api/preferences' and handler.command=='POST':
+                Profile(store).preferences(uid,body.get('preferences'));result=study.summary(uid)
             elif path=='/api/department' and handler.command=='POST':result=study.department(uid,body.get('department'))
-            elif path=='/api/lesson' and handler.command=='POST':result=study.start(uid,body.get('topic'))
+            elif path=='/api/lesson' and handler.command=='POST':result=study.start(uid,body.get('topic'),body.get('replay',False))
+            elif path=='/api/lesson/view' and handler.command=='POST':
+                s=study.session(uid)
+                if not s or s['token']!=body.get('token'):raise StudyError('Занятие изменилось. Откройте его заново')
+                result=study.navigate(uid,body.get('delta'))
             elif path=='/api/answer' and handler.command=='POST':result=study.answer(uid,body.get('token'),body.get('index'),body.get('position'))
+            elif path=='/api/exam' and handler.command=='GET':result=Exam(store).get(uid)
+            elif path=='/api/exam/start' and handler.command=='POST':result=Exam(store).start(uid)
+            elif path in ('/api/exam/answer','/api/exam/view','/api/exam/finish') and handler.command=='POST':
+                result=Exam(store).act(uid,body.get('id'),body.get('index'),body.get('position') if path.endswith('/answer') else None,finish=path.endswith('/finish'))
             elif path=='/api/search' and handler.command=='POST':
                 if not isinstance(body.get('query'),str) or len(body['query'])>180:raise ValueError('Запрос должен быть короче 180 символов')
-                result={'results':self.library.search(body['query'],body.get('department') or None)}
+                if body.get('mode','library')=='web':result=self.web_search.search(uid,body['query'])
+                elif body.get('mode','library')=='library':result={'results':self.library.search(body['query'],body.get('department') or None)}
+                else:raise ValueError('Неизвестный режим поиска')
             else:handler.reply(404);return True
             handler.reply(200,result)
         except AuthError as exc:handler.reply(401,{'error':str(exc)})

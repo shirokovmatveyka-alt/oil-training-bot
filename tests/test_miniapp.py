@@ -94,3 +94,39 @@ class MiniAppTests(unittest.TestCase):
     def test_private_pdf_index_is_not_served(self):
         (Path(self.tmp.name)/'library/private.pdf').write_bytes(b'private')
         self.assertEqual(self.request('/library/private.pdf')[0],404)
+    def test_profile_preferences_and_exam_routes_persist_and_are_user_scoped(self):
+        self.login()
+        status,p,_=self.request('/api/profile',{'full_name':'Иванов Иван Иванович','position':'Начальник отдела'})
+        self.assertEqual(status,200);self.assertEqual(p['profile']['position'],'Начальник отдела')
+        status,p,_=self.request('/api/preferences',{'preferences':{'mode':'dark','palette':'custom','custom_color':'#aa33bb','text_size':'large'}})
+        self.assertEqual(status,200);self.assertEqual(self.request('/api/me')[1]['profile']['preferences']['custom_color'],'#aa33bb')
+        self.assertEqual(self.request('/api/preferences',{'preferences':{'custom_color':'bad'}})[0],409)
+        self.request('/api/department',{'department':'energy'})
+        status,e,_=self.request('/api/exam/start',{});self.assertEqual(status,200);self.assertEqual(e['count'],10)
+        selected=self.request('/api/exam/answer',{'id':e['id'],'index':0,'position':1})[1]
+        self.assertEqual(selected['answered'],1);self.assertNotIn('correct',selected['question'])
+        self.assertEqual(self.request('/api/exam')[1]['deadline'],e['deadline'])
+        self.login('6');self.assertEqual(self.request('/api/exam/finish',{'id':e['id']})[0],409)
+        self.assertFalse(self.request('/api/me')[1]['profile']['complete'])
+    def test_exam_expiry_and_previous_question_over_http(self):
+        self.login();self.request('/api/department',{'department':'transport'})
+        e=self.request('/api/exam/start',{})[1]
+        with self.store.db:self.store.db.execute('UPDATE exams SET deadline=? WHERE id=?',(time.time()-1,e['id']))
+        result=self.request('/api/exam/answer',{'id':e['id'],'index':0,'position':0})[1]
+        self.assertEqual(result['status'],'expired');self.assertEqual(result['answered'],0)
+        lesson=self.request('/api/lesson',{'topic':'transport-01','replay':True})[1]
+        s=self.store.db.execute('SELECT * FROM practice_sessions WHERE uid=?',('5',)).fetchone()
+        q=self.store.question(lesson['question']['id']);pos=json.loads(s['orders'])[0].index(q['correct'])
+        self.request('/api/answer',{'token':lesson['token'],'index':0,'position':pos})
+        review=self.request('/api/lesson/view',{'token':lesson['token'],'delta':-1})[1]
+        self.assertTrue(review['reviewed']);self.assertIn('correct_text',review['feedback'])
+        self.assertEqual(self.request('/api/lesson/view',{'token':'old','delta':1})[0],409)
+    def test_web_search_route_does_not_forward_profile(self):
+        self.login();calls=[]
+        class Search:
+            enabled=True
+            def search(self,uid,query):calls.append((uid,query));return {'results':[{'title':'Found','url':'https://example.org','snippet':'Text','kind':'web'}]}
+        self.app.web_search=Search()
+        self.request('/api/profile',{'full_name':'Иванов Иван','position':'Инженер'})
+        status,result,_=self.request('/api/search',{'mode':'web','query':'кавитация'})
+        self.assertEqual(status,200);self.assertEqual(result['results'][0]['kind'],'web');self.assertEqual(calls,[('5','кавитация')])

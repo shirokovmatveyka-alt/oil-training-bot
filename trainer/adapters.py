@@ -100,7 +100,7 @@ class API:
                 def button(text,value):
                     if isinstance(value,dict):
                         if value.get('type')=='open_app':
-                            return {'type':'open_app','text':text,'web_app':value['web_app']}
+                            return {'type':'open_app','text':text,'web_app':value['web_app'],**({'payload':value['payload']} if value.get('payload') else {})}
                         return {'type':'link','text':text,'url':value['url']}
                     return {'type':'callback','text':text,'payload':value}
                 payload['attachments'] = [{'type': 'inline_keyboard', 'payload': {'buttons': [[button(t,p) for t,p in row] for row in rows]}}]

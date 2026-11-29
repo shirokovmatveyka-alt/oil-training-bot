@@ -59,7 +59,9 @@ def main():
     except BlockingIOError: sys.exit('Этот бот уже запущен с тем же DATA_DIR.')
     path=folder/f'{platform}-v2.sqlite3';store=Store(path);store.seed(bank)
     library=Library(folder/'library')
-    api=MediaAPI(platform,token,os.getenv('CA_FILE',''));app=Learning(store,api,clock=None,library=library)
+    from trainer.web_search import WebSearch
+    web_search=WebSearch(path)
+    api=MediaAPI(platform,token,os.getenv('CA_FILE',''));app=Learning(store,api,clock=None,library=library,web_search=web_search)
     stop=threading.Event()
     for sig in (signal.SIGTERM,signal.SIGINT): signal.signal(sig,lambda *_:stop.set())
     server=inbox=None;heartbeat=[time.monotonic()]
@@ -73,7 +75,7 @@ def main():
         if url: webhook_url(url)
         base=os.getenv('APP_URL','').rstrip('/')
         if not base and url:base=url.removesuffix('/webhook')
-        miniapp=MiniApp(path,library,token,secret,base,platform=platform)
+        miniapp=MiniApp(path,library,token,secret,base,platform=platform,web_search=web_search)
         if base:api.launch_url=miniapp.launch_url
         inbox=Inbox(path,secret)
         server=start_server(inbox,secret,int(os.getenv('PORT','3000')),heartbeat=lambda:heartbeat[0],miniapp=miniapp)
@@ -105,7 +107,7 @@ def main():
             threading.Thread(target=subscribe,name='max-subscribe',daemon=True).start()
     if os.getenv('LIBRARY_SYNC','1')=='1':
         threading.Thread(target=library.sync,name='library-index',daemon=True).start()
-    logging.info('ТН Обучение 3.0.1: задания открыты без расписания; приветствие по /start и bot_started')
+    logging.info('ТН Обучение 4.0.0: профиль, экзамен 10 вопросов / 15 минут, повторение тем и поиск')
     try:
         while not stop.is_set():
             heartbeat[0]=time.monotonic()

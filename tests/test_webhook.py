@@ -10,6 +10,7 @@ from app import dispatch
 from trainer.catalog import load_seed
 from trainer.learning import Learning,TZ
 from trainer.repository import Store
+from trainer.profile import Profile
 from trainer.webhook import Inbox,MAX_BODY,persistent_secret,register,start_server,webhook_url
 from test_system import FakeAPI
 
@@ -29,7 +30,7 @@ class WebhookTests(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory();self.path=Path(self.tmp.name)/'db.sqlite3'
         self.env=patch.dict(os.environ,{'DATA_DIR':self.tmp.name});self.env.start()
-        self.store=Store(self.path);self.store.seed(load_seed());self.api=DemoAPI()
+        self.store=Store(self.path);self.store.seed(load_seed());Profile(self.store).save('5','Иванов Иван','Инженер');self.api=DemoAPI()
         self.app=Learning(self.store,self.api,{'5'},lambda:datetime(2026,11,29,7,10,tzinfo=TZ))
         self.secret='s'*64;self.inbox=Inbox(self.path,self.secret)
         self.server=start_server(self.inbox,self.secret,port=0,host='127.0.0.1')
