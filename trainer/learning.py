@@ -1,5 +1,6 @@
 """Chat entry points share the Study model with the mini application."""
 from .study import Study,StudyError,TZ
+from .adapters import APIError
 
 HOME=[[('Задания','lesson'),('Выбрать отдел','departments')],
       [('Мой прогресс','stats'),('Учебный план','plan')],
@@ -15,7 +16,14 @@ class Learning:
         name=deps.get(user['department'],{}).get('name','Выберите отдел, чтобы подобрать учебный план')
         rows=list(HOME)
         launch=getattr(self.api,'launch_url',None)
-        if launch:rows=[[('Открыть обучение',{'url':launch(uid)})]]+rows
+        if launch:
+            factory=getattr(self.api,'application_button',None)
+            try:button=factory(uid) if factory else {'url':launch(uid)}
+            except APIError:
+                # Retry identity lookup on tap; never silently open an external
+                # browser instead of the native mini app requested by the user.
+                button='open-app'
+            rows=[[('Открыть обучение',button)]]+rows
         return self.send(uid,'Добро пожаловать в «ТН · Обучение»!\n\n'
             'Разбирайте практические задачи, находите ответы в литературе и следите за своим прогрессом. '
             'Занимайтесь в удобное время и в своём темпе.\n\n'+name+'\n\nС чего начнём?',rows)
@@ -27,7 +35,7 @@ class Learning:
         first=self.s.user(uid) is None
         self.study.ensure(uid)
         if len(text)>1500:return self.send(uid,'Сократите запрос до 180 символов.')
-        if text in ('/start','/menu','/cancel','home','Старт','Начать') or text.startswith('/start '):
+        if text in ('/start','/menu','/cancel','home','open-app','Старт','Начать') or text.startswith('/start '):
             self.s.input(uid,'',None);return self.home(uid)
         if text in ('/id','id'):return self.send(uid,'Ваш ID: '+uid)
         if first:return self.home(uid)

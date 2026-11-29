@@ -49,6 +49,20 @@ class API:
         if ca:
             self.context.load_verify_locations(cafile=ca)
         self.last_send = {}
+        self.max_app_username = ''
+
+    def application_button(self,uid):
+        if self.platform=='telegram':
+            return {'url':self.launch_url(uid)}
+        if not self.max_app_username:
+            profile=self.call('GET','me')
+            username=profile.get('username')
+            if not isinstance(username,str) or not username.strip():
+                raise APIError('MAX не вернул публичное имя бота для открытия мини-приложения')
+            self.max_app_username=username.strip().lstrip('@')
+        # web_app is the bot's public username, NOT the HTTPS hosting URL.
+        # MAX supplies signed initData when opening the registered mini app.
+        return {'type':'open_app','web_app':self.max_app_username}
 
     def call(self, method, endpoint, params=None, payload=None):
         base = ('https://api.telegram.org/bot' + self.token if self.platform == 'telegram'
@@ -83,7 +97,13 @@ class API:
         else:
             payload = {'text': text}
             if rows:
-                payload['attachments'] = [{'type': 'inline_keyboard', 'payload': {'buttons': [[{'text':t,**({'type':'link','url':p['url']} if isinstance(p,dict) else {'type':'callback','payload':p})} for t,p in row] for row in rows]}}]
+                def button(text,value):
+                    if isinstance(value,dict):
+                        if value.get('type')=='open_app':
+                            return {'type':'open_app','text':text,'web_app':value['web_app']}
+                        return {'type':'link','text':text,'url':value['url']}
+                    return {'type':'callback','text':text,'payload':value}
+                payload['attachments'] = [{'type': 'inline_keyboard', 'payload': {'buttons': [[button(t,p) for t,p in row] for row in rows]}}]
             result = self.call('POST', 'messages', {'user_id': uid}, payload)
         self.last_send[uid] = time.monotonic()
         return result

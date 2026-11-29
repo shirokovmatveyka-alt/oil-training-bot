@@ -47,6 +47,14 @@ class SystemTests(unittest.TestCase):
         self.api.launch_url=lambda uid:'https://example.org/app/#launch=test-'+uid
         self.app.handle('99','/start')
         self.assertEqual(self.api.out[-1][2][0][0],('Открыть обучение',{'url':'https://example.org/app/#launch=test-99'}))
+    def test_missing_max_identity_does_not_fall_back_to_browser_link(self):
+        from trainer.adapters import APIError
+        self.api.launch_url=lambda uid:'https://example.org/app/#launch=private'
+        def unavailable(uid):raise APIError('Временный сбой API')
+        self.api.application_button=unavailable
+        self.app.handle('99','/start')
+        self.assertEqual(self.api.out[-1][2][0][0],('Открыть обучение','open-app'))
+        self.assertIn('Добро пожаловать',self.api.out[-1][1])
     def test_all_departments_open_at_any_hour_without_approval(self):
         for hour in (0,6,8,23):
             self.now=self.now.replace(hour=hour)
@@ -100,6 +108,21 @@ class SystemTests(unittest.TestCase):
         self.assertTrue(all(not self.s.question(q['id'])['image'] for q in BANK['questions'] if not q['image']))
 
 class AdapterTests(unittest.TestCase):
+    def test_max_app_launch_is_native_and_username_is_cached(self):
+        api=API('max','test');calls=[]
+        def request(method,endpoint,params=None,payload=None):
+            calls.append((method,endpoint,payload))
+            return {'username':'training_bot','is_bot':True} if endpoint=='me' else {}
+        api.call=request
+        api.send('5','Welcome',[[('Открыть обучение',api.application_button('5'))]])
+        button=calls[-1][2]['attachments'][0]['payload']['buttons'][0][0]
+        self.assertEqual(button,{'type':'open_app','text':'Открыть обучение','web_app':'training_bot'})
+        self.assertNotIn('url',button)
+        self.assertEqual(api.application_button('6'),{'type':'open_app','web_app':'training_bot'})
+        self.assertEqual(sum(endpoint=='me' for _,endpoint,_ in calls),1)
+    def test_telegram_app_keeps_webapp_url(self):
+        api=API('telegram','test');api.launch_url=lambda uid:'https://example.org/app/#launch='+uid
+        self.assertEqual(api.application_button('5'),{'url':'https://example.org/app/#launch=5'})
     def test_native_command_menu_has_start_and_only_learning_actions(self):
         from trainer.menu import configure_menu
         for platform,endpoint,field in [('max','me/commands','name'),('telegram','setMyCommands','command')]:

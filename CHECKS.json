@@ -1,5 +1,5 @@
 {
-  "version": "3.0.0",
+  "version": "3.0.1",
   "departments": 10,
   "topics": 80,
   "questions": 424,
@@ -9,7 +9,7 @@
   "library_catalog_items": 12,
   "fulltext_pdf_sources": 4,
   "fulltext_pdf_pages_verified": 335,
-  "local_tests_passed": 57,
+  "local_tests_passed": 60,
   "chat_and_app_share_progress": true,
   "native_start_welcome_http_tested": true,
   "miniapp_native_signature_tested": true,
@@ -21,5 +21,7 @@
   "http_profile_p95_ms": 2.52,
   "samples": 30,
   "scope": "local HTTP only; excludes MAX delivery",
-  "browser_qa_answer_and_search": true
+  "browser_qa_answer_and_search": true,
+  "max_native_open_app_button_tested": true,
+  "max_native_launch_live_tested": false
 }

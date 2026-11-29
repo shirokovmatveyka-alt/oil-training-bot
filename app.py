@@ -86,7 +86,10 @@ def main():
                 while not stop.is_set():
                     stage='проверка токена GET /me'
                     try:
-                        client.call('GET','me');stage='подписка Webhook'
+                        profile=client.call('GET','me')
+                        if isinstance(profile.get('username'),str):
+                            api.max_app_username=profile['username'].strip().lstrip('@')
+                        stage='подписка Webhook'
                         register(client,url,secret)
                         logging.info('Подписка MAX Webhook зарегистрирована и подтверждена')
                         try:
@@ -102,7 +105,7 @@ def main():
             threading.Thread(target=subscribe,name='max-subscribe',daemon=True).start()
     if os.getenv('LIBRARY_SYNC','1')=='1':
         threading.Thread(target=library.sync,name='library-index',daemon=True).start()
-    logging.info('ТН Обучение 3.0: задания открыты без расписания; приветствие по /start и bot_started')
+    logging.info('ТН Обучение 3.0.1: задания открыты без расписания; приветствие по /start и bot_started')
     try:
         while not stop.is_set():
             heartbeat[0]=time.monotonic()
