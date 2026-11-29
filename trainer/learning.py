@@ -8,7 +8,7 @@ from .paths import asset_path
 from .adapters import APIError
 
 TZ=ZoneInfo('Europe/Moscow')
-HOME=[[('🚀 Начать занятие','lesson')],[('🏢 Мой отдел','departments'),('📊 Мой прогресс','stats')],[('🗺 Учебный план','plan'),('🔔 Уведомления','notify')],[('📖 Литература','sources')]]
+HOME=[[('🚀 Начать занятие','lesson')],[('🏢 Мой отдел','departments'),('📊 Мой прогресс','stats')],[('🗺 Учебный план','plan'),('🔔 Уведомления','notify')],[('📖 Литература','sources'),('🆔 Мой ID','id')]]
 
 class Learning:
     def __init__(self,store,api,admins,clock=None):
@@ -29,6 +29,8 @@ class Learning:
         department=deps.get(user['department'],{}).get('name','Не выбран')
         rows=HOME+([[('⚙️ Управление ботом','adm:home')]] if uid in self.admins else [])
         status='Доступ открыт' if user['status']=='approved' else 'Ожидается одобрение администратора'
+        if not self.admins:
+            status='Владелец ещё не назначен. Ваш ID доступен по кнопке «Мой ID». Это не останавливает бота.'
         return self.send(uid,f'🛢 НЕФТЬ · ПРАКТИКА\n\nЗдравствуйте! Здесь короткие занятия, инженерные задачи и разбор решений для вашего отдела.\n\n🏢 {department}\n🕘 {self.s.get("start")}–{self.s.get("end")} МСК · ежедневно\n📚 До {self.s.get("daily_count")} новых вопросов за занятие\n🔑 {status}\n\nВыберите действие ниже.\nМатериалы авторские; это учебный тренажёр, не официальная аттестация предприятия.',rows)
     def handle(self,uid,text):
         if not uid.isdigit():
@@ -40,7 +42,7 @@ class Learning:
             self.s.db.execute('INSERT OR IGNORE INTO users(uid,status) VALUES(?,?)',(uid,status))
             if uid in self.admins:
                 self.s.db.execute("UPDATE users SET status='approved' WHERE uid=?",(uid,))
-        if text=='/id':
+        if text in ('/id','id'):
             return self.send(uid,f'🆔 Ваш ID: {uid}')
         if text.startswith('adm:') or text=='/admin' or self.s.input(uid)[0].startswith('admin:'):
             if text in ('/start','/cancel','home'):

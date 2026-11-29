@@ -14,6 +14,7 @@ from trainer.media import MediaAPI
 from trainer.paths import data_dir
 from trainer.repository import Store
 from trainer.replenish import run_once
+from trainer.runtime import ConfigError,resolve
 
 def load_env():
     p=ROOT/'.env'
@@ -47,13 +48,14 @@ def main():
             fps.add(fingerprint(q['text']))
         print(f'Отделов: {len(bank["departments"])}; тем: {len(bank["topics"])}; вопросов и изображений: {len(fps)}')
         return
-    platform=os.getenv('PLATFORM','telegram');token=os.getenv('BOT_TOKEN','').strip()
-    mode=os.getenv('MODE','webhook' if platform=='max' else 'polling').lower()
-    admins={x.strip() for x in os.getenv('ADMIN_IDS','').split(',') if x.strip()}
-    if platform not in ('telegram','max') or not token or not admins or not all(a.isdigit() for a in admins):
-        sys.exit('Настройте PLATFORM, BOT_TOKEN, ADMIN_IDS в переменных хостинга. Для получения ID можно временно указать ADMIN_IDS=0 и отправить боту /id.')
-    if mode not in ('polling','webhook') or (mode=='webhook' and platform!='max'):
-        sys.exit('MODE=webhook поддерживается для MAX; MODE=polling — для обеих платформ.')
+    try:
+        config=resolve()
+    except ConfigError as exc:
+        sys.exit(str(exc))
+    platform,mode,token,admins=config.platform,config.mode,config.token,config.admins
+    logging.basicConfig(level=logging.INFO,format='%(asctime)s %(levelname)s %(message)s')
+    for notice in config.notices:
+        logging.info('%s',notice)
     folder=data_dir();folder.mkdir(parents=True,exist_ok=True,mode=0o700)
     import fcntl
     lock=open(folder/f'{platform}.lock','w')
@@ -61,7 +63,6 @@ def main():
     except BlockingIOError: sys.exit('Этот бот уже запущен с тем же DATA_DIR.')
     path=folder/f'{platform}-v2.sqlite3';store=Store(path);store.seed(bank)
     api=MediaAPI(platform,token,os.getenv('CA_FILE',''));app=Learning(store,api,admins)
-    logging.basicConfig(level=logging.INFO,format='%(asctime)s %(levelname)s %(message)s')
     stop=threading.Event()
     for sig in (signal.SIGTERM,signal.SIGINT): signal.signal(sig,lambda *_:stop.set())
     pool=ThreadPoolExecutor(max_workers=1);future=None;last_requested=0

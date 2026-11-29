@@ -10,7 +10,7 @@
 - Установка зависимостей: `pip install -r requirements.txt`.
 - Главный файл: `app.py`.
 - Команда запуска: `python app.py`.
-- Переменные окружения: `PLATFORM`, `BOT_TOKEN`, `ADMIN_IDS`; образец — [.env.example](.env.example).
+- Токен: поле Bot Token хостинга или `BOT_TOKEN` / `MAX_BOT_TOKEN` / `MAX_TOKEN` / `TOKEN`. Платформа определяется автоматически, `ADMIN_IDS` можно назначить после запуска. Образец — [.env.example](.env.example).
 - Локальная проверка банка: `python app.py --check`.
 - Тесты: `python -m unittest discover -s tests -v`.
 
