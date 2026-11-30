@@ -1,5 +1,5 @@
 """Authenticated public standings: learning data only, no MAX IDs or contacts."""
-import json
+import time
 import secrets
 from .monthly import grade
 from .study import StudyError
@@ -7,8 +7,8 @@ from .study import StudyError
 class Leaderboard:
     def __init__(self,store):self.s=store
     def rows(self,viewer):
-        users=self.s.db.execute("""SELECT u.uid,p.full_name,p.position,p.primary_department AS department
-            FROM users u JOIN user_profiles p ON p.uid=u.uid WHERE p.full_name!='' AND p.position!=''""").fetchall()
+        users=self.s.db.execute("""SELECT u.uid,p.full_name,p.position,COALESCE(p.primary_department,u.department) AS department,m.first_name,m.last_name
+            FROM users u LEFT JOIN user_profiles p ON p.uid=u.uid LEFT JOIN messenger_profiles m ON m.uid=u.uid""").fetchall()
         practice={r[0]:r[1] for r in self.s.db.execute('SELECT uid,SUM(points) FROM rating_scores GROUP BY uid')}
         answered={r[0]:(r[1],r[2]) for r in self.s.db.execute('SELECT uid,COUNT(*),SUM(score=2) FROM answers GROUP BY uid')}
         best={};passed={};perfect=set()
@@ -35,7 +35,9 @@ class Leaderboard:
                 if first>=10:achievements.append({'id':'first-10','title':'Точный ответ','description':'10 верных ответов с первого раза'})
                 if passed.get(uid):achievements.append({'id':'exam-pass','title':'Экзамен сдан','description':'Получен хотя бы один зачёт'})
                 if uid in perfect:achievements.append({'id':'exam-perfect','title':'10 из 10','description':'Отличный результат экзамена'})
-                items.append({'slug':slug,'full_name':user['full_name'],'position':user['position'],
+                name=user['full_name'] or ' '.join(v for v in (user['first_name'],user['last_name']) if v) or 'Новый участник'
+                items.append({'slug':slug,'full_name':name,'position':user['position'] or 'Должность не указана',
+                    'profile_complete':bool(user['full_name'] and user['position']),
                     'department':user['department'],'department_name':deps.get(user['department'],{}).get('name','Отдел не выбран'),
                     'practice_points':practice.get(uid,0),'exam_points':exam.get(uid,0),'points':practice.get(uid,0)+exam.get(uid,0),
                     'answered':count,'first_try':first,'exams_passed':len(passed.get(uid,set())),'achievements':achievements,'is_me':uid==viewer})
@@ -49,7 +51,8 @@ class Leaderboard:
         if type(offset) is not int or offset<0:raise StudyError('Неверная страница рейтинга')
         items=self.rows(viewer)
         return {'items':items[offset:offset+20],'total':len(items),'offset':offset,'me':next((r for r in items if r['is_me']),None),
-            'rules':'Лучшие баллы заданий и экзаменов. При одинаковых баллах участники делят место. В ТОП входят заполненные профили.'}
+            'updated_at':time.time(),'refresh_after':10,
+            'rules':'Лучшие баллы заданий и экзаменов. При одинаковых баллах участники делят место. В ТОП входят все зарегистрированные участники.'}
     def profile(self,viewer,slug):
         if not isinstance(slug,str) or len(slug)!=32:raise StudyError('Профиль не найден')
         item=next((r for r in self.rows(viewer) if r['slug']==slug),None)

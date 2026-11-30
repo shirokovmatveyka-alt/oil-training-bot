@@ -117,7 +117,7 @@ def main():
     if os.getenv('NEWS_SYNC','1')=='1':threading.Thread(target=News(path,web_search,max_api=api if platform=='max' else None).run,args=(stop,),name='news-cache',daemon=True).start()
     from trainer.monthly import ExamScheduler
     if os.getenv('EXAM_NOTIFICATIONS','1')=='1':threading.Thread(target=ExamScheduler(path,api).run,args=(stop,),name='monthly-exams',daemon=True).start()
-    logging.info('ТН Обучение 8.0.1: профиль, экзамен 10 вопросов / 15 минут, повторение тем и поиск')
+    logging.info('ТН Обучение 8.0.2: профиль, экзамен 10 вопросов / 15 минут, повторение тем и поиск')
     try:
         while not stop.is_set():
             heartbeat[0]=time.monotonic()

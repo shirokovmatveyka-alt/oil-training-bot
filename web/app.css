@@ -35,3 +35,5 @@ dialog::backdrop{animation:backdrop-enter .22s ease-out}
 #participant-reset-error{color:#be4941;font-size:.875rem}
 @media(max-width:600px){.hero{display:grid;padding:20px;grid-template-columns:minmax(0,1fr) 62px;gap:12px;border-radius:26px}.hero h1{font-size:1.25rem;max-width:none;margin-bottom:7px}.hero .eyebrow{font-size:.58rem;margin-bottom:8px}.hero p{font-size:.8rem;margin:0 0 14px}.hero .progress-ring{position:static;width:60px;height:60px;padding:3px}.hero .ring-inner strong{font-size:1.1rem}.hero .ring-inner span{display:none}.hero .white-button{font-size:.8rem;min-height:40px;padding:9px 13px}.hero.no-profile{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){dialog[open],dialog::backdrop{animation:none}}
+
+.leaderboard-status{font-size:.8rem;color:var(--muted);margin:-8px 0 18px}.leaderboard-status:empty{display:none}

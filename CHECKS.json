@@ -1,5 +1,5 @@
 {
-  "version": "8.0.1",
+  "version": "8.0.2",
   "departments": 10,
   "topics": 80,
   "questions": 1224,
@@ -9,7 +9,7 @@
   "library_catalog_items": 17,
   "fulltext_pdf_sources": 9,
   "fulltext_pdf_pages_verified": 974,
-  "local_tests_passed": 162,
+  "local_tests_passed": 164,
   "chat_and_app_share_progress": true,
   "native_start_welcome_http_tested": true,
   "miniapp_native_signature_tested": true,
@@ -135,5 +135,14 @@
   "home_compact_hero_mobile_height_px": 190,
   "route_animation_duration_ms": 280,
   "docker_v801_expired_session_and_resets_tested": true,
-  "bothost_observed_version_before_v801_publish": "8.0.0"
+  "bothost_observed_version_before_v801_publish": "8.0.0",
+  "leaderboard_includes_registered_incomplete_profiles": true,
+  "leaderboard_refresh_seconds": 10,
+  "leaderboard_new_registration_then_profile_and_points_http_tested": true,
+  "leaderboard_31_people_pagination_http_tested": true,
+  "leaderboard_live_join_without_reload_browser_tested": true,
+  "leaderboard_manual_profile_score_refresh_browser_tested": true,
+  "leaderboard_poll_pauses_when_hidden": true,
+  "docker_v802_new_registration_visible_to_existing_viewer_tested": true,
+  "bothost_observed_version_before_v802_publish": "8.0.1"
 }
