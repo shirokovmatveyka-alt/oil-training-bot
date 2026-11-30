@@ -146,7 +146,7 @@ class ResetHTTPTests(unittest.TestCase):
   self.assertIsNone(self.store.user('6'))
   dispatch(Learning(self.store,api),api,{**event,'timestamp':int(time.time()*1000)+1000},'max')
   self.assertIsNotNone(self.store.user('6'));self.assertFalse(Profile(self.store).get('6')['complete'])
- def test_reset_requires_id_allowlist_admin_session_password_typed_id_and_one_use_ticket(self):
+ def test_reset_requires_allowlist_admin_session_password_target_binding_and_one_use_ticket(self):
   self.setup_people()
   body={'uid':'6','mode':'factory','password':'test-admin-password'}
   self.assertEqual(self.request('/api/admin/reset/prepare',body)[0],403)
@@ -154,6 +154,24 @@ class ResetHTTPTests(unittest.TestCase):
   token=self.prepare();self.assertEqual(self.request('/api/admin/reset/confirm',{'uid':'5','confirmation':token},self.headers)[0],409)
   self.assertEqual(self.request('/api/admin/reset/confirm',{'uid':'6','confirmation':token},self.headers)[0],200)
   self.assertEqual(self.request('/api/admin/reset/confirm',{'uid':'6','confirmation':token},self.headers)[0],403)
+ def test_expired_admin_session_recovers_with_password_without_manual_target_entry(self):
+  self.setup_people()
+  with self.store.db:self.store.db.execute('UPDATE admin_sessions SET expires=0')
+  body={'uid':'6','mode':'factory','password':'test-admin-password'}
+  self.assertEqual(self.request('/api/admin/reset/prepare',body,self.headers)[0],403)
+  code,login,_=self.request('/api/admin/login',{'password':body['password']})
+  self.assertEqual(code,200);self.headers={'X-Admin-Session':login['admin_session']}
+  token=self.prepare();self.assertIsNotNone(self.store.user('6'))
+  self.assertEqual(self.request('/api/admin/reset/confirm',{'uid':'6','confirmation':token},self.headers)[0],200)
+  self.assertIsNone(self.store.user('6'))
+ def test_expired_reset_confirmation_can_be_prepared_again_after_password_login(self):
+  self.setup_people();old=self.prepare()
+  with self.store.db:self.store.db.execute('UPDATE reset_requests SET expires=0')
+  self.assertEqual(self.request('/api/admin/reset/confirm',{'uid':'6','confirmation':old},self.headers)[0],403)
+  code,login,_=self.request('/api/admin/login',{'password':'test-admin-password'})
+  self.assertEqual(code,200);self.headers={'X-Admin-Session':login['admin_session']}
+  new=self.prepare();self.assertNotEqual(old,new)
+  self.assertEqual(self.request('/api/admin/reset/confirm',{'uid':'6','confirmation':new},self.headers)[0],200)
  def test_own_reset_revokes_admin_and_study_session_and_returns_logout_signal(self):
   self.setup_people();token=self.prepare('factory',uid='5')
   code,result,_=self.request('/api/admin/reset/confirm',{'uid':'5','confirmation':token},self.headers)

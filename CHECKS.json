@@ -1,5 +1,5 @@
 {
-  "version": "8.0.0",
+  "version": "8.0.1",
   "departments": 10,
   "topics": 80,
   "questions": 1224,
@@ -9,7 +9,7 @@
   "library_catalog_items": 17,
   "fulltext_pdf_sources": 9,
   "fulltext_pdf_pages_verified": 974,
-  "local_tests_passed": 160,
+  "local_tests_passed": 162,
   "chat_and_app_share_progress": true,
   "native_start_welcome_http_tested": true,
   "miniapp_native_signature_tested": true,
@@ -127,5 +127,13 @@
   "brand_home_navigation_browser_tested": true,
   "motion_reduced_preference_supported": true,
   "bothost_observed_version_before_v8_publish": "7.0.0",
-  "docker_v8_http_leaderboard_export_reset_tested": true
+  "docker_v8_http_leaderboard_export_reset_tested": true,
+  "participant_reset_password_only_ui_browser_tested": true,
+  "participant_reset_expired_admin_session_reauth_http_browser_tested": true,
+  "participant_reset_wrong_password_focus_browser_tested": true,
+  "participant_reset_expired_confirmation_retry_http_tested": true,
+  "home_compact_hero_mobile_height_px": 190,
+  "route_animation_duration_ms": 280,
+  "docker_v801_expired_session_and_resets_tested": true,
+  "bothost_observed_version_before_v801_publish": "8.0.0"
 }

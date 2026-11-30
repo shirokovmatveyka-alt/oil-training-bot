@@ -20,10 +20,10 @@ class ParticipantReset:
             self.s.db.execute('DELETE FROM reset_requests WHERE expires<?',(time.time(),))
             self.s.db.execute('INSERT INTO reset_requests VALUES(?,?,?,?,?,?)',(digest(token),actor,target,mode,admin_digest,time.time()+120))
         return {'confirmation':token,'target':target,'mode':mode,'expires_in':120}
-    def confirm(self,actor,admin_digest,token,typed_target):
+    def confirm(self,actor,admin_digest,token,target_uid):
         row=self.s.db.execute('SELECT * FROM reset_requests WHERE digest=?',(digest(token or ''),)).fetchone()
         if not row or row['actor']!=actor or row['admin_digest']!=admin_digest or row['expires']<time.time():raise AdminError('Подтверждение устарело. Начните действие заново')
-        if typed_target!=row['target']:raise StudyError('Введите ID выбранного участника для подтверждения')
+        if target_uid!=row['target']:raise StudyError('Выбран другой участник. Откройте его карточку заново')
         target=row['target'];mode=row['mode']
         with users(target),self.s.db:
             self.s.db.execute('BEGIN IMMEDIATE')
