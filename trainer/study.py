@@ -58,7 +58,7 @@ class Study:
         with self.s.db:self.s.db.execute("UPDATE exams SET status='expired',finished=deadline WHERE uid=? AND status='active' AND deadline<=?",(uid,time.time()))
         active=self.session(uid)
         from .profile import Profile
-        exams=self.s.db.execute("SELECT COUNT(DISTINCT COALESCE(assignment_id,id)),COALESCE(MAX(finished),0) FROM exams WHERE uid=? AND status!='active'",(uid,)).fetchone()
+        exams=self.s.db.execute("SELECT COUNT(DISTINCT COALESCE(assignment_id,id)),COALESCE(MAX(finished),0) FROM exams WHERE uid=? AND status!='active' AND origin!='legacy_unattempted'",(uid,)).fetchone()
         from .results import Results
         rating=Results(self.s).points(uid)
         from .directions import catalog

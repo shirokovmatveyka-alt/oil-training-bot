@@ -6,6 +6,7 @@ import time
 from datetime import datetime
 from zoneinfo import ZoneInfo
 from .study import StudyError
+from .user_locks import users as user_locks
 
 MSK=ZoneInfo('Europe/Moscow')
 LIMIT=3
@@ -58,9 +59,12 @@ class Monthly:
             self.s.db.execute('BEGIN IMMEDIATE')
             old=self.s.db.execute('SELECT * FROM monthly_exams WHERE uid=? AND period=?',(uid,period)).fetchone()
             if old:return old
+            profile=self.s.db.execute('SELECT primary_department FROM user_profiles WHERE uid=?',(uid,)).fetchone()
+            if not profile or not profile[0]:return None
+            dep=profile[0]
             self.s.db.execute("UPDATE exams SET status='expired',deadline=MIN(deadline,?),finished=MIN(deadline,?) WHERE uid=? AND status='active' AND started<?",(start,start,uid,start))
             # Adopt the current active/latest paper once. Earlier free-form exams stay archived.
-            legacy=self.s.db.execute("SELECT * FROM exams WHERE uid=? AND assignment_id IS NULL AND started>=? AND started<? ORDER BY (status='active') DESC,(department=?) DESC,started DESC,rowid DESC LIMIT 1",(uid,start,end,dep)).fetchone()
+            legacy=self.s.db.execute("SELECT * FROM exams WHERE uid=? AND assignment_id IS NULL AND origin!='legacy_unattempted' AND NOT(status!='active' AND responses='{}') AND started>=? AND started<? ORDER BY (status='active') DESC,(department=?) DESC,started DESC,rowid DESC LIMIT 1",(uid,start,end,dep)).fetchone()
             if legacy:dep=legacy['department']
             previous=self.s.db.execute('SELECT snapshot FROM monthly_exams WHERE uid=? AND department=? ORDER BY period DESC LIMIT 1',(uid,dep)).fetchone()
             exclude={q['id'] for q in json.loads(previous[0])} if previous else set()
@@ -77,7 +81,7 @@ class Monthly:
         passed=next((r for r in attempts if r['status']!='active' and grade(r)>=PASS),None)
         active=next((r for r in attempts if r['status']=='active'),None)
         remaining=max(0,LIMIT-len(attempts));closed=now>=row['due']
-        status='passed' if passed else 'active' if active else 'failed' if len(attempts)>=LIMIT or closed else 'pending'
+        status='passed' if passed else 'active' if active else 'unstarted' if closed and not attempts else 'failed' if len(attempts)>=LIMIT or closed else 'pending'
         return {'id':row['id'],'period':row['period'],'department':row['department'],'assigned':row['created'],'due':row['due'],
                 'status':status,'passed_exam':passed['id'] if passed else None,'attempts_left':remaining,
                 'can_retake':not passed and not active and not closed and remaining>0,
@@ -89,7 +93,7 @@ class Monthly:
         rows=self.s.db.execute('SELECT * FROM monthly_exams WHERE uid=? ORDER BY period DESC',(uid,)).fetchall()
         items=[self.describe(r) for r in rows]
         groups={}
-        for r in self.s.db.execute("SELECT * FROM exams WHERE uid=? AND assignment_id IS NULL AND status!='active' ORDER BY started DESC",(uid,)):
+        for r in self.s.db.execute("SELECT * FROM exams WHERE uid=? AND assignment_id IS NULL AND status!='active' AND origin!='legacy_unattempted' AND responses!='{}' ORDER BY started DESC",(uid,)):
             period,_,due=month_window(r['started']);key=(period,r['department'])
             groups.setdefault(key,[]).append(r)
         for (period,department),attempts in groups.items():
@@ -116,21 +120,22 @@ class ExamScheduler:
                 except StudyError:continue
             pending=store.db.execute("SELECT n.assignment_id,m.uid,m.department,m.period,m.due FROM exam_notices n JOIN monthly_exams m ON m.id=n.assignment_id WHERE n.state='pending' AND n.next_attempt<=? AND m.due>? ORDER BY m.created LIMIT 20",(time.time(),time.time())).fetchall()
             for item in pending:
-                with store.db:
-                    claimed=store.db.execute("UPDATE exam_notices SET state='sending',attempts=attempts+1,updated=? WHERE assignment_id=? AND state='pending'",(time.time(),item['assignment_id'])).rowcount
-                if not claimed:continue
-                try:
-                    button=self.api.application_button(item['uid'])
-                    entry='exam_'+item['assignment_id']
-                    if button.get('type')=='open_app':button={**button,'payload':entry}
-                    else:button={'url':self.api.launch_url(item['uid'],entry=entry)}
-                    name=store.departments()[item['department']]['name']
-                    self.api.send(item['uid'],f"Назначен ежемесячный экзамен · {item['period']}\n{name}\n\n10 вопросов · 15 минут · 3 попытки\nСдать до {datetime.fromtimestamp(item['due'],MSK).strftime('%d.%m.%Y %H:%M')} МСК. Нажмите кнопку, чтобы открыть экзамен в портале.",[[('Открыть экзамен',button)]])
-                except Exception as exc:
-                    with store.db:store.db.execute("UPDATE exam_notices SET state=CASE WHEN attempts>=3 THEN 'failed' ELSE 'pending' END,next_attempt=?,updated=? WHERE assignment_id=?",(time.time()+900,time.time(),item['assignment_id']))
-                    logging.getLogger('training').warning('exam_notice_failed: %s',type(exc).__name__)
-                else:
-                    with store.db:store.db.execute("UPDATE exam_notices SET state='sent',updated=? WHERE assignment_id=?",(time.time(),item['assignment_id']))
+                with user_locks(item['uid']):
+                    with store.db:
+                        claimed=store.db.execute("UPDATE exam_notices SET state='sending',attempts=attempts+1,updated=? WHERE assignment_id=? AND state='pending'",(time.time(),item['assignment_id'])).rowcount
+                    if not claimed:continue
+                    try:
+                        button=self.api.application_button(item['uid'])
+                        entry='exam_'+item['assignment_id']
+                        if button.get('type')=='open_app':button={**button,'payload':entry}
+                        else:button={'url':self.api.launch_url(item['uid'],entry=entry)}
+                        name=store.departments()[item['department']]['name']
+                        self.api.send(item['uid'],f"Назначен ежемесячный экзамен · {item['period']}\n{name}\n\n10 вопросов · 15 минут · 3 попытки\nСдать до {datetime.fromtimestamp(item['due'],MSK).strftime('%d.%m.%Y %H:%M')} МСК. Нажмите кнопку, чтобы открыть экзамен в портале.",[[('Открыть экзамен',button)]])
+                    except Exception as exc:
+                        with store.db:store.db.execute("UPDATE exam_notices SET state=CASE WHEN attempts>=3 THEN 'failed' ELSE 'pending' END,next_attempt=?,updated=? WHERE assignment_id=?",(time.time()+900,time.time(),item['assignment_id']))
+                        logging.getLogger('training').warning('exam_notice_failed: %s',type(exc).__name__)
+                    else:
+                        with store.db:store.db.execute("UPDATE exam_notices SET state='sent',updated=? WHERE assignment_id=?",(time.time(),item['assignment_id']))
         finally:store.close()
     def run(self,stop):
         from .repository import Store

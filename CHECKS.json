@@ -1,5 +1,5 @@
 {
-  "version": "7.0.0",
+  "version": "8.0.0",
   "departments": 10,
   "topics": 80,
   "questions": 1224,
@@ -9,7 +9,7 @@
   "library_catalog_items": 17,
   "fulltext_pdf_sources": 9,
   "fulltext_pdf_pages_verified": 974,
-  "local_tests_passed": 147,
+  "local_tests_passed": 160,
   "chat_and_app_share_progress": true,
   "native_start_welcome_http_tested": true,
   "miniapp_native_signature_tested": true,
@@ -86,7 +86,7 @@
   "phone_mock_bridge_browser_http_roundtrip_tested": true,
   "phone_physical_max_client_tested": false,
   "news_shared_cache_hours": 6,
-  "news_max_scheduled_requests_daily": 12,
+  "news_max_scheduled_requests_daily": 36,
   "news_live_yandex_api_tested": true,
   "news_live_yandex_results": 20,
   "news_company_industry_tv_cards_browser_checked": true,
@@ -103,8 +103,29 @@
   "docker_v7_full_http_monthly_phone_export_tested": true,
   "monthly_notice_entry_survives_onboarding_browser_tested": true,
   "news_live_categories": {
-    "company": 8,
-    "industry": 23,
-    "tv": 1
-  }
+    "company": 12,
+    "tv": 31,
+    "industry": 100
+  },
+  "news_default_daily_search_limit": 60,
+  "news_default_hourly_search_limit": 20,
+  "news_manual_fresh_refresh_http_browser_tested": true,
+  "news_refresh_coalescing_and_cooldown_tested": true,
+  "news_corporate_mirror_dedup_tested": true,
+  "news_max_channel_adapter_rights_tested": true,
+  "news_max_channels_live_connected": false,
+  "public_leaderboard_http_browser_tested": true,
+  "public_leaderboard_no_contacts_or_max_ids_tested": true,
+  "participant_progress_reset_http_tested": true,
+  "participant_factory_reset_http_tested": true,
+  "participant_reset_ui_prepare_cancel_browser_tested": true,
+  "participant_reset_queue_retry_suppression_tested": true,
+  "participant_reset_real_users_deleted": false,
+  "empty_legacy_exam_attempt_migration_tested": true,
+  "unattempted_exam_neutral_status_browser_tested": true,
+  "direction_custom_picker_browser_tested": true,
+  "brand_home_navigation_browser_tested": true,
+  "motion_reduced_preference_supported": true,
+  "bothost_observed_version_before_v8_publish": "7.0.0",
+  "docker_v8_http_leaderboard_export_reset_tested": true
 }

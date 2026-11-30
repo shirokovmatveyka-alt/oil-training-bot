@@ -72,7 +72,7 @@ class MonthlyTests(DatabaseCase):
   from trainer.monthly import make_paper
   paper=make_paper(self.s,'transport')
   with self.s.db:
-   for i in range(2):self.s.db.execute("INSERT INTO exams(id,uid,department,started,deadline,snapshot,status,finished) VALUES(?,'1','transport',?,?,?,'finished',?)",('legacy'+str(i),self.now-20+i,self.now+800,paper,self.now-10+i))
+   for i in range(2):self.s.db.execute("INSERT INTO exams(id,uid,department,started,deadline,snapshot,status,finished,responses) VALUES(?,'1','transport',?,?,?,'finished',?,?)",('legacy'+str(i),self.now-20+i,self.now+800,paper,self.now-10+i,json.dumps({'0':0})))
   m=self.monthly.ensure('1');self.assertEqual(m['snapshot'],paper)
   retry=self.exam.start('1');self.assertEqual(retry['attempt_no'],2)
   self.assertEqual(self.exam._row('1',retry['id'])['snapshot'],paper)
@@ -131,15 +131,15 @@ class NoticeAndNewsTests(DatabaseCase):
   class Search:
    enabled=True
    def __init__(self):self.calls=[];self.fail=False
-   def search(self,uid,query,news=False):
+   def search(self,uid,query,news=False,**kwargs):
     self.calls.append((uid,news))
     if self.fail:raise ValueError()
-    return {'results':[{'url':'https://neftegaz.ru/news/12345-test/?utm_source=a','title':'Новость','snippet':'Краткий фрагмент','modified':'20261130'}]}
+    return {'results':[{'url':f'https://neftegaz.ru/news/{12345+i}-test/?utm_source=a','title':'Новость','snippet':'Краткий фрагмент','modified':'20261130'} for i in range(10)]}
   search=Search();clock=[utc('2026-11-30T12:00:00')];news=News(self.path,search,lambda:clock[0]);news.refresh()
-  self.assertEqual(len(search.calls),3);self.assertEqual(news.feed()['total'],1)
+  self.assertEqual(len(search.calls),7);self.assertEqual(news.feed()['total'],10)
   for _ in range(5):news.feed('industry')
-  news.refresh();self.assertEqual(len(search.calls),3)
-  clock[0]+=21601;search.fail=True;news.refresh();self.assertEqual(news.feed()['total'],1)
+  news.refresh();self.assertEqual(len(search.calls),7)
+  clock[0]+=21601;search.fail=True;news.refresh();self.assertEqual(news.feed()['total'],10)
   for url in ['http://neftegaz.ru/news/x','https://neftegaz.ru.evil.test/news/a','https://127.0.0.1/secret']:
    self.assertIsNone(canonical(url,'industry'))
  def test_company_and_tv_cards_only_contain_editorial_publications(self):
@@ -156,7 +156,7 @@ class NoticeAndNewsTests(DatabaseCase):
   def opener(req,**kwargs):calls.append(json.loads(req.data));return io.BytesIO(json.dumps({'rawData':base64.b64encode(XML).decode()}).encode())
   search=WebSearch(self.path,key='test-key',folder='test-folder',opener=opener)
   search.search('_news','новости нефть',news=True)
-  self.assertEqual(calls[0]['period'],'PERIOD_2_WEEKS');self.assertEqual(calls[0]['sortSpec']['sortMode'],'SORT_MODE_BY_TIME');self.assertEqual(calls[0]['groupSpec']['groupsOnPage'],'20')
+  self.assertEqual(calls[0]['period'],'PERIOD_2_WEEKS');self.assertEqual(calls[0]['sortSpec']['sortMode'],'SORT_MODE_BY_TIME');self.assertEqual(calls[0]['groupSpec']['groupsOnPage'],'50')
   self.assertNotIn('uid',calls[0])
 
 class MonthlyHTTPTests(unittest.TestCase):

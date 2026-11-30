@@ -24,13 +24,16 @@ def load_env():
                 k,v=line.split('=',1)
                 os.environ.setdefault(k.strip(),v.strip().strip('"').strip("'"))
 
-def dispatch(app,api,event,platform):
+def dispatch(app,api,event,platform,event_id=None):
     item=normalize(platform,event)
     if not item: return
     uid,text,cid=item
     from trainer.identity import event_identity
-    event_identity(app.s,uid,event,platform)
-    api.ack(cid);app.handle(uid,text)
+    from trainer.user_locks import users
+    with users(uid):
+        if event_id is not None and not app.s.db.execute('SELECT 1 FROM webhook_events WHERE id=?',(event_id,)).fetchone():return
+        event_identity(app.s,uid,event,platform)
+        api.ack(cid);app.handle(uid,text)
 
 def main():
     os.umask(0o077);load_env()
@@ -111,10 +114,10 @@ def main():
     if os.getenv('LIBRARY_SYNC','1')=='1':
         threading.Thread(target=library.sync,name='library-index',daemon=True).start()
     from trainer.news import News
-    if os.getenv('NEWS_SYNC','1')=='1':threading.Thread(target=News(path,web_search).run,args=(stop,),name='news-cache',daemon=True).start()
+    if os.getenv('NEWS_SYNC','1')=='1':threading.Thread(target=News(path,web_search,max_api=api if platform=='max' else None).run,args=(stop,),name='news-cache',daemon=True).start()
     from trainer.monthly import ExamScheduler
     if os.getenv('EXAM_NOTIFICATIONS','1')=='1':threading.Thread(target=ExamScheduler(path,api).run,args=(stop,),name='monthly-exams',daemon=True).start()
-    logging.info('ТН Обучение 7.0.0: профиль, экзамен 10 вопросов / 15 минут, повторение тем и поиск')
+    logging.info('ТН Обучение 8.0.0: профиль, экзамен 10 вопросов / 15 минут, повторение тем и поиск')
     try:
         while not stop.is_set():
             heartbeat[0]=time.monotonic()
@@ -126,7 +129,7 @@ def main():
                         inbox.changed.wait(0.1);continue
                     event_id,event=pending
                     try:
-                        dispatch(app,api,event,platform)
+                        dispatch(app,api,event,platform,event_id=event_id)
                     except Exception as exc:
                         inbox.finish(event_id,'failed')
                         logging.warning('Ошибка обработки Webhook (%s). Событие не повторяется автоматически; участник может открыть /lesson.',type(exc).__name__)

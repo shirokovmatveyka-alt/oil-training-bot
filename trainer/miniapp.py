@@ -5,6 +5,8 @@ import hmac
 import json
 import secrets
 import time
+from contextlib import ExitStack
+from .user_locks import users as user_locks
 from http.cookies import SimpleCookie
 from urllib.parse import parse_qsl,urlsplit
 from .catalog import ROOT
@@ -39,7 +41,8 @@ class MiniApp:
         self.web_search=web_search or WebSearch(path)
         self.admins=set(admins)
         from .news import News
-        self.news=News(path,search=self.web_search)
+        from .adapters import API
+        self.news=News(path,search=self.web_search,max_api=API('max',token) if platform=='max' else None)
     def describe(self,result,uid,store):
         result['is_admin']=uid in self.admins
         row=store.db.execute('SELECT phone FROM messenger_profiles WHERE uid=?',(uid,)).fetchone()
@@ -50,10 +53,11 @@ class MiniApp:
         payload=base64.urlsafe_b64encode(raw).decode().rstrip('=')
         sig=hmac.new(self.secret,payload.encode(),hashlib.sha256).hexdigest()
         return self.base_url+'/app/#launch='+payload+'.'+sig
-    def authenticate(self,body,store):
+    def authenticate(self,body,store,guards):
         db=store.db;entry=None
         if body.get('init_data'):
             uid=validate_init(body['init_data'],self.token,self.platform)
+            guards.enter_context(user_locks(uid))
             user=json.loads(dict(parse_qsl(body['init_data']))['user'])
             save_identity(store,uid,user,self.platform)
             entry=dict(parse_qsl(body['init_data'])).get('start_param')
@@ -63,7 +67,7 @@ class MiniApp:
             if not sep or not hmac.compare_digest(sig,expected):raise AuthError('Откройте приложение кнопкой в боте')
             info=json.loads(base64.urlsafe_b64decode(payload+'='*(-len(payload)%4)))
             if info['exp']<time.time():raise AuthError('Ссылка устарела. Нажмите «Открыть обучение» в боте')
-            uid=info['uid'];entry=info.get('entry');digest=hashlib.sha256(launch.encode()).hexdigest()
+            uid=info['uid'];entry=info.get('entry');guards.enter_context(user_locks(uid));digest=hashlib.sha256(launch.encode()).hexdigest()
             with db:
                 db.execute('DELETE FROM used_launch WHERE expires<?',(time.time(),))
                 if db.execute('SELECT 1 FROM used_launch WHERE digest=?',(digest,)).fetchone():raise AuthError('Откройте новую ссылку в боте')
@@ -76,7 +80,7 @@ class MiniApp:
         return uid,cookie,session,entry
     def handle(self,handler,path):
         if not path.startswith('/api/'):return False
-        store=Store(self.path)
+        store=Store(self.path);guards=ExitStack()
         try:
             administration=Administration(store,self.admins)
             if path.startswith('/api/admin/download/') and handler.command in ('GET','HEAD'):
@@ -100,7 +104,7 @@ class MiniApp:
                 if not isinstance(body,dict):raise ValueError('Нужен JSON-объект')
             else:body={}
             if path=='/api/auth' and handler.command=='POST':
-                uid,cookie,session,entry=self.authenticate(body,store)
+                uid,cookie,session,entry=self.authenticate(body,store,guards)
                 handler.reply(200,{**self.describe(Study(store).summary(uid),uid,store),'session':session,'entry':entry},{'Set-Cookie':cookie});return True
             if path=='/api/catalog' and handler.command=='GET':
                 handler.reply(200,{'departments':store.departments(True),'books':self.library.books(),'web_search_available':self.web_search.enabled});return True
@@ -111,7 +115,11 @@ class MiniApp:
             digest=hashlib.sha256(credential.encode()).hexdigest()
             r=store.db.execute('SELECT uid FROM web_sessions WHERE digest=? AND expires>?',(digest,time.time())).fetchone()
             if not r:raise AuthError('Откройте приложение через бота')
-            uid=r[0];study=Study(store);study.ensure(uid)
+            uid=r[0]
+            target=body.get('uid') if path in ('/api/admin/reset/prepare','/api/admin/reset/confirm','/api/admin/person','/api/admin/question','/api/admin/exam','/api/admin/exams') else None
+            guards.enter_context(user_locks(uid,target))
+            if not store.db.execute('SELECT 1 FROM web_sessions WHERE digest=? AND expires>?',(digest,time.time())).fetchone():raise AuthError('Сессия завершена. Откройте портал заново через бота')
+            study=Study(store);study.ensure(uid)
             if path.startswith('/api/admin/'):
                 if handler.command!='POST':handler.reply(405);return True
                 if path=='/api/admin/login':result=administration.login(uid,digest,body.get('password'))
@@ -129,13 +137,24 @@ class MiniApp:
                         if type(offset) is not int or offset<0:raise StudyError('Неверная страница')
                         result=Results(store).exams(body.get('uid'),offset)
                     elif path=='/api/admin/export':result=administration.ticket(admin['digest'],body.get('format'),body.get('query',''),body.get('debts',False))
+                    elif path in ('/api/admin/reset/prepare','/api/admin/reset/confirm'):
+                        from .participant_reset import ParticipantReset
+                        reset=ParticipantReset(administration,self.secret,self.platform)
+                        result=reset.prepare(uid,admin['digest'],body.get('uid'),body.get('mode'),body.get('password')) if path.endswith('/prepare') else reset.confirm(uid,admin['digest'],body.get('confirmation'),body.get('uid'))
                     elif path=='/api/admin/password':result=administration.change_password(uid,body.get('current'),body.get('new'))
                     elif path=='/api/admin/logout':
                         with store.db:store.db.execute('DELETE FROM admin_sessions WHERE digest=?',(admin['digest'],))
                         result={'ok':True}
                     else:handler.reply(404);return True
             elif path=='/api/contact' and handler.command=='POST':result=save_phone(store,uid,body,self.token,self.platform)
+            elif path=='/api/news/refresh' and handler.command=='POST':result=self.news.request_refresh()
             elif path=='/api/news' and handler.command=='POST':result=self.news.feed(body.get('category','all'),body.get('offset',0))
+            elif path=='/api/leaderboard' and handler.command=='POST':
+                from .leaderboard import Leaderboard
+                result=Leaderboard(store).standings(uid,body.get('offset',0))
+            elif path=='/api/leaderboard/profile' and handler.command=='POST':
+                from .leaderboard import Leaderboard
+                result=Leaderboard(store).profile(uid,body.get('slug'))
             elif path=='/api/me' and handler.command=='GET':result=study.summary(uid)
             elif path=='/api/profile' and handler.command=='POST':
                 Profile(store).save(uid,body.get('full_name'),body.get('position'));result=study.summary(uid)
@@ -184,5 +203,5 @@ class MiniApp:
             import logging
             logging.exception('Ошибка учебного HTTP API')
             handler.reply(500,{'error':'Не удалось выполнить действие. Попробуйте ещё раз.'})
-        finally:store.close()
+        finally:guards.close();store.close()
         return True

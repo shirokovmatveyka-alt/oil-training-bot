@@ -72,7 +72,9 @@ class Inbox:
         with self.connect() as db:
             db.execute('''CREATE TABLE IF NOT EXISTS webhook_events(
                 id INTEGER PRIMARY KEY AUTOINCREMENT,event_key TEXT UNIQUE,payload BLOB,
-                status TEXT DEFAULT 'queued',created REAL,updated REAL)''')
+                status TEXT DEFAULT 'queued',created REAL,updated REAL,owner_uid TEXT)''')
+            if 'owner_uid' not in {r[1] for r in db.execute('PRAGMA table_info(webhook_events)')}:db.execute('ALTER TABLE webhook_events ADD COLUMN owner_uid TEXT')
+            db.execute('CREATE TABLE IF NOT EXISTS ignored_events(digest TEXT PRIMARY KEY,expires REAL)')
             db.execute("UPDATE webhook_events SET status='failed',payload=NULL WHERE status='running'")
     @contextmanager
     def connect(self):
@@ -88,11 +90,16 @@ class Inbox:
         key=event_key(event) or 'fallback:'+hmac.new(self.secret.encode(),raw,hashlib.sha256).hexdigest()
         encrypted=self.cipher.encrypt(raw);now=time.time()
         with self.connect() as db:
+            # Forgotten updates retain only an unlinkable HMAC for retry suppression.
+            ignored=hmac.new(self.secret.encode(),key.encode(),hashlib.sha256).hexdigest()
+            if db.execute('SELECT 1 FROM ignored_events WHERE digest=? AND expires>?',(ignored,now)).fetchone():return False
+            db.execute('DELETE FROM ignored_events WHERE expires<?',(now,))
             # Check duplicates before applying capacity limits.
             if db.execute('SELECT 1 FROM webhook_events WHERE event_key=?',(key,)).fetchone(): return False
             if db.execute("SELECT COUNT(*) FROM webhook_events WHERE status='queued'").fetchone()[0]>=10000:
                 raise RuntimeError('Очередь Webhook заполнена')
-            db.execute('INSERT OR IGNORE INTO webhook_events(event_key,payload,created,updated) VALUES(?,?,?,?)',(key,encrypted,now,now))
+            item=normalize('max',event)
+            db.execute('INSERT OR IGNORE INTO webhook_events(event_key,payload,created,updated,owner_uid) VALUES(?,?,?,?,?)',(key,encrypted,now,now,item[0] if item else None))
         self.changed.set()
         return True
     def take(self):

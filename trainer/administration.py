@@ -85,6 +85,7 @@ class Administration:
                               ('portal_admin_epoch', str(self.epoch() + 1)))
             self.s.db.execute('DELETE FROM admin_sessions')
             self.s.db.execute('DELETE FROM report_tickets')
+            self.s.db.execute('DELETE FROM reset_requests')
         self.s.audit(time.time(), uid, 'portal_admin_password_changed')
         return {'ok': True}
 
@@ -105,7 +106,7 @@ class Administration:
             hay = ' '.join(str(item.get(k) or '') for k in ('uid','full_name','position','username','first_name','last_name','phone'))
             hay += ' ' + deps.get(item['department'], {}).get('name', '')
             from .monthly import Monthly
-            item['exam_debt']=any(a['status']=='failed' and not a.get('legacy') for a in Monthly(self.s).catalog(item['uid'])['items'])
+            item['exam_debt']=any(a['status'] in ('failed','unstarted') and not a.get('legacy') for a in Monthly(self.s).catalog(item['uid'])['items'])
             if not all(t in hay.casefold().replace('ё', 'е') for t in terms):
                 continue
             if debts and not item['exam_debt']:continue
@@ -164,10 +165,16 @@ class Administration:
                 raise AdminError('Ссылка устарела. Подготовьте файл заново')
             if not head:
                 self.s.db.execute('DELETE FROM report_tickets WHERE digest=?', (digest(token),))
-        buf = io.BytesIO()
-        fmt = row['format']
-        (workbook if fmt == 'xlsx' else csv_archive)(buf,tables(self.s,[r['uid'] for r in self.selected(row['query'],bool(row['debts']))]))
+        generation=self.s.get('report_generation',0)
+        from .user_locks import users as user_locks
+        chosen=[r['uid'] for r in self.selected(row['query'],bool(row['debts']))]
+        with user_locks(*chosen):
+            chosen=[uid for uid in chosen if self.s.user(uid)]
+            buf = io.BytesIO()
+            fmt = row['format']
+            (workbook if fmt == 'xlsx' else csv_archive)(buf,tables(self.s,chosen))
         owner=self.valid_session(row['admin_digest'])
+        if generation!=self.s.get('report_generation',0):raise AdminError('Данные изменились. Подготовьте отчёт заново')
         if not owner:raise AdminError('Сессия завершена. Войдите заново')
         self.s.audit(time.time(),owner['uid'],'portal_download:'+fmt)
         return buf.getvalue(), ('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' if fmt=='xlsx' else 'application/zip'), ('training-report.xlsx' if fmt=='xlsx' else 'training-csv.zip')
