@@ -9,10 +9,10 @@ SHEETS=['Участники','Темы','Попытки','Экзамены','З�
 def tables(store,uids):
  from .supervisor import date
  deps=store.departments();topics=store.topics();out=[[] for _ in SHEETS]
- out[0].append(['ID','ФИО','Должность','Отдел','Разобрано всего','С первого раза','После подсказки','С ошибкой','Баллы заданий','Баллы экзаменов','Баллы всего','Первый вход','Последний вход','Ник MAX','Имя MAX','Фамилия MAX','Телефон','Подтверждение телефона'])
+ out[0].append(['ID','ФИО','Должность','Отдел','Разобрано всего','С первого раза','После подсказки','С ошибкой','Баллы заданий','Баллы экзаменов','Баллы всего','Первый вход','Последний вход','Ник MAX','Имя MAX','Фамилия MAX','Телефон','Подтверждение телефона','Основной отдел','Направление обучения'])
  out[1].append(['ID','ФИО','Отдел','Тема','Разобрано','Всего','Процент'])
  out[2].append(['ID','ФИО','Вопрос ID','Тема','Время','Результат','Выбранный ответ','Вопрос','Верный ответ','Первый неверный ответ','Разбор','Источники'])
- out[3].append(['ID','ФИО','Отдел','Начало','Статус','Правильно','Всего','Процент'])
+ out[3].append(['ID','ФИО','Отдел','Начало','Статус','Правильно','Всего','Процент','Назначение ID','Попытка'])
  out[5].append(['ID','ФИО','Экзамен ID','Время','Вопрос','Ваш ответ','Правильный ответ','Результат','Разбор'])
  out[4].append(['ID','ФИО','Должность','Отдел','Срок','Статус','Успешный экзамен ID'])
  report=Results(store)
@@ -23,7 +23,7 @@ def tables(store,uids):
   name=p['full_name'] or 'Профиль не заполнен';dep=deps.get(summary['department'],{}).get('name','Не выбран')
   identity=store.db.execute('SELECT * FROM messenger_profiles WHERE uid=?',(uid,)).fetchone()
   identity=dict(identity) if identity else {}
-  out[0].append([uid,name,p['position'],dep,summary['answered'],counts.get(2,0),counts.get(1,0),counts.get(0,0),summary['rating']['practice'],summary['rating']['exam'],summary['rating']['total'],date(activity['first_seen']) if activity else '',date(activity['last_seen']) if activity else '',identity.get('username',''),identity.get('first_name',''),identity.get('last_name',''),identity.get('phone',''),'Подтверждён MAX' if identity.get('phone_consent') else 'Не предоставлен'])
+  out[0].append([uid,name,p['position'],dep,summary['answered'],counts.get(2,0),counts.get(1,0),counts.get(0,0),summary['rating']['practice'],summary['rating']['exam'],summary['rating']['total'],date(activity['first_seen']) if activity else '',date(activity['last_seen']) if activity else '',identity.get('username',''),identity.get('first_name',''),identity.get('last_name',''),identity.get('phone',''),'Подтверждён MAX' if identity.get('phone_consent') else 'Не предоставлен',deps.get(summary.get('primary_department'),{}).get('name','Не выбран'),next((d['title'] for d in summary.get('directions',[]) if d['id']==summary.get('direction')),'Все направления')])
   for tid,t in topics.items():
    r=store.db.execute("SELECT COUNT(*),COUNT(a.qid) FROM questions q LEFT JOIN answers a ON a.qid=q.id AND a.uid=? WHERE q.topic=? AND q.status='published'",(uid,tid)).fetchone()
    if t['department']==summary['department'] or r[1]:out[1].append([uid,name,deps[t['department']]['name'],t['title'],r[1],r[0],round(r[1]/r[0]*100,1) if r[0] else 0])
@@ -37,13 +37,13 @@ def tables(store,uids):
   while True:
    batch=report.exams(uid,offset)
    for e in batch['items']:
-    out[3].append([uid,name,deps[e['department']]['name'],date(e['started']),e['status'],e['score'],e['count'],e['percent']])
+    out[3].append([uid,name,deps[e['department']]['name'],date(e['started']),e['status'],e['score'],e['count'],e['percent'],e.get('assignment_id') or 'Архив',e.get('attempt_no') or 'Архив'])
     from .exam import Exam
-    for q in Exam(store).get(uid,e['id'])['review']:
+    for q in Exam(store).get(uid,e['id'],reveal=True)['review']:
      out[5].append([uid,name,e['id'],date(e['started']),q['text'],q['selected'] or '',q['correct_text'],'Верно' if q['correct'] else 'Без ответа' if q['selected'] is None else 'Ошибка',q['explanation']])
    offset+=20
    if offset>=batch['total']:break
-  for item in report.assignments(uid):out[4].append([uid,name,p['position'],deps[item['department']]['name'],date(item['due']),{'passed':'Сдан','pending':'Назначен','overdue':'Просрочен'}[item['status']],item['passed_exam'] or ''])
+  for item in report.assignments(uid):out[4].append([uid,name,p['position'],deps[item['department']]['name'],date(item['due']),{'passed':'Сдан','pending':'Назначен','overdue':'Просрочен','active':'В процессе','failed':'Не сдан'}[item['status']],item['passed_exam'] or ''])
  return dict(zip(SHEETS,out))
 def column(n):
  out=''

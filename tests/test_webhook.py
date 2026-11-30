@@ -101,7 +101,7 @@ class WebhookTests(unittest.TestCase):
         self.process()
         self.assertEqual(len(self.api.out),1)
         self.assertIn('Добро пожаловать',self.api.out[0][1])
-        self.assertIn('ФИО и должность',str(self.api.out[0][2]));self.assertNotIn("('Задания',",str(self.api.out[0][2]))
+        self.assertIn('primary:transport',str(self.api.out[0][2]));self.assertNotIn("('Задания',",str(self.api.out[0][2]))
         self.assertFalse(self.api.photos)
     def test_complete_learning_over_real_http(self):
         self.request(event=message());self.process()

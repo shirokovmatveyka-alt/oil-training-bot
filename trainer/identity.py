@@ -30,7 +30,11 @@ def save_phone(store, uid, data, token, platform):
     phone=data.get('phone');stamp=data.get('authDate');given=data.get('hash')
     if not isinstance(phone,str) or not re.fullmatch(r'\+?\d{7,15}',phone) or not isinstance(given,str) or len(given)!=64:
         raise StudyError('MAX не подтвердил номер телефона')
-    try: age=time.time()-int(stamp)
+    try:
+        if isinstance(stamp,bool) or not str(stamp).isdigit():raise ValueError()
+        numeric=int(stamp)
+        seconds=numeric/1000 if numeric>=1000000000000 else numeric
+        age=time.time()-seconds
     except (ValueError,TypeError): raise StudyError('Не удалось проверить время подтверждения') from None
     if not -30<=age<=300:
         raise StudyError('Подтверждение устарело. Поделитесь номером ещё раз')

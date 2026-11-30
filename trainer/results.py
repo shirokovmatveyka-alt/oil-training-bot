@@ -54,24 +54,11 @@ class Results:
   items=[]
   for eid in ids:
    e=exam.get(uid,eid)
-   if e['status']!='active':items.append({k:e[k] for k in ('id','department','started','status','score','count','percent')})
+   if e['status']!='active':items.append({k:e[k] for k in ('id','department','started','status','score','count','percent','assignment_id','attempt_no')})
   return {'items':items[offset:offset+20],'total':len(items),'offset':offset,'filter':'exams'}
  def assign(self,uid,department):
-  now=self.clock()
-  if not self.s.db.execute('SELECT 1 FROM exam_assignments WHERE uid=? AND department=?',(uid,department)).fetchone():
-   self.s.db.execute('INSERT INTO exam_assignments VALUES(?,?,?,?,?,NULL)',(secrets.token_hex(12),uid,department,now,now+ASSIGNMENT_DAYS*86400))
+  # Assignment creation belongs to the calendar scheduler, independent of browsing departments.
+  return None
  def assignments(self,uid):
-  # Expired active exams are finalized before assessing debts.
-  from .exam import Exam
-  Exam(self.s,self.clock).get(uid)
-  out=[]
-  for r in self.s.db.execute('SELECT * FROM exam_assignments WHERE uid=? ORDER BY assigned DESC',(uid,)).fetchall():
-   passed=None
-   for e in self.s.db.execute("SELECT id,snapshot,responses FROM exams WHERE uid=? AND department=? AND status!='active' AND started>=? ORDER BY started DESC",(uid,r['department'],r['assigned'])):
-    qs=json.loads(e['snapshot']);rs=json.loads(e['responses'])
-    if sum(rs.get(str(i))==q['correct'] for i,q in enumerate(qs))>=PASS_SCORE:passed=e['id'];break
-   status='passed' if passed else 'overdue' if self.clock()>r['due'] else 'pending'
-   if r['passed_exam']!=passed:
-    with self.s.db:self.s.db.execute('UPDATE exam_assignments SET passed_exam=? WHERE id=?',(passed,r['id']))
-   out.append({'id':r['id'],'department':r['department'],'due':r['due'],'status':status,'passed_exam':passed})
-  return out
+  from .monthly import Monthly
+  return Monthly(self.s,self.clock).catalog(uid)['items']

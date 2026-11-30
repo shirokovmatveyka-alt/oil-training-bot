@@ -15,45 +15,31 @@ class Exam:
             self.s.db.execute("UPDATE exams SET status='expired',finished=deadline WHERE id=?",(row['id'],))
             return self._row(row['uid'],row['id'])
         return row
-    def start(self,uid):
-        user=Study(self.s).ensure(uid)
-        if not user['department']:raise StudyError('Сначала выберите отдел')
+    def start(self,uid,assignment_id=None):
+        from .monthly import Monthly,LIMIT,grade
+        Study(self.s).ensure(uid)
+        monthly=Monthly(self.s,self.clock);current=monthly.ensure(uid)
+        if not current:raise StudyError('Сначала выберите основной отдел')
+        if assignment_id is not None and assignment_id!=current['id']:raise StudyError('Пересдача этого экзамена закрыта')
         with self.s.db:
             self.s.db.execute('BEGIN IMMEDIATE')
             active=self.s.db.execute("SELECT * FROM exams WHERE uid=? AND status='active'",(uid,)).fetchone()
             active=self._expire(active)
             if active and active['status']=='active':return self._state(active)
-            rows=self.s.db.execute("SELECT data FROM questions WHERE department=? AND status='published'",(user['department'],)).fetchall()
-            if len(rows)<10:raise StudyError('Для экзамена нужно не менее 10 заданий отдела')
-            pool=[json.loads(row['data']) for row in rows]
-            advanced=[q for q in pool if q.get('difficulty')=='advanced']
-            if len(advanced)>=10:pool=advanced
-            random.shuffle(pool);selected=[];topics=set();cases=set()
-            # Cover topics first, then add distinct cases. Small legacy banks use
-            # the fallback without changing the exact ten-question requirement.
-            for q in pool:
-                if q['topic'] not in topics and len(selected)<10:
-                    selected.append(q);topics.add(q['topic']);cases.add(q.get('case_id',q['id']))
-            for q in pool:
-                if len(selected)>=10:break
-                if q.get('case_id',q['id']) not in cases:
-                    selected.append(q);cases.add(q.get('case_id',q['id']))
-            for q in pool:
-                if len(selected)>=10:break
-                if q not in selected:selected.append(q)
-            random.shuffle(selected);questions=[]
-            for q in selected:
-                order=random.sample(range(4),4)
-                questions.append({**q,'options':[q['options'][i] for i in order],'correct':order.index(q['correct'])})
+            attempts=self.s.db.execute('SELECT * FROM exams WHERE assignment_id=? ORDER BY attempt_no',(current['id'],)).fetchall()
+            if any(grade(r)>=7 for r in attempts):raise StudyError('Экзамен уже сдан. Новое назначение появится в следующем месяце')
+            if len(attempts)>=LIMIT:raise StudyError('Три попытки использованы. Экзамен не сдан')
+            if self.clock()>=current['due']:raise StudyError('Срок сдачи этого экзамена закончился')
             now=self.clock();eid=secrets.token_hex(16)
-            self.s.db.execute('INSERT INTO exams(id,uid,department,started,deadline,snapshot) VALUES(?,?,?,?,?,?)',
-                (eid,uid,user['department'],now,now+900,json.dumps(questions,ensure_ascii=False)))
+            self.s.db.execute('INSERT INTO exams(id,uid,department,started,deadline,snapshot,assignment_id,attempt_no) VALUES(?,?,?,?,?,?,?,?)',
+                (eid,uid,current['department'],now,min(now+900,current['due']),current['snapshot'],current['id'],len(attempts)+1))
         return self.get(uid,eid)
-    def _state(self,row):
+    def _state(self,row,reveal=False):
         if not row:return {'exists':False}
         questions=json.loads(row['snapshot']);answers=json.loads(row['responses']);active=row['status']=='active'
         common={'exists':True,'id':row['id'],'department':row['department'],'status':row['status'],'started':row['started'],
                 'deadline':row['deadline'],'server_time':self.clock(),'count':len(questions),'answered':len(answers),
+                'assignment_id':row['assignment_id'],'attempt_no':row['attempt_no'],
                 'remaining_seconds':max(0,int(row['deadline']-self.clock())) if active else 0,'index':row['cursor']}
         if active:
             q=questions[row['cursor']]
@@ -67,10 +53,10 @@ class Exam:
             review.append({'index':i,'text':q['text'],'selected':q['options'][selected] if selected is not None else None,
                            'correct':good,'correct_text':q['options'][q['correct']],'explanation':q['explanation'],'source_refs':q.get('source_refs',[])})
         score=sum(q['correct'] for q in review)
-        return {**common,'score':score,'percent':round(score*100/len(questions)),'review':review}
-    def get(self,uid,exam_id=None):
+        return {**common,'score':score,'percent':round(score*100/len(questions)),'review':review if reveal else []}
+    def get(self,uid,exam_id=None,reveal=False):
         with self.s.db:
-            return self._state(self._expire(self._row(uid,exam_id)))
+            return self._state(self._expire(self._row(uid,exam_id)),reveal=reveal)
     def act(self,uid,exam_id,index=None,position=None,finish=False):
         with self.s.db:
             self.s.db.execute('BEGIN IMMEDIATE')

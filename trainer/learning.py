@@ -15,6 +15,8 @@ class Learning:
         user=self.study.ensure(uid);deps=self.s.departments(True)
         name=deps.get(user['department'],{}).get('name','Выберите отдел, чтобы подобрать учебный план')
         profile=Profile(self.s).get(uid)
+        if not self.study.summary(uid).get('primary_department'):
+            return self.send(uid,'Добро пожаловать в «ТН · Обучение»!\n\nСначала выберите основной отдел. По нему будет назначаться ежемесячный экзамен. Другие отделы останутся доступны для обучения.',[[(d['name'],'primary:'+code)] for code,d in deps.items()])
         rows=list(HOME)
         if uid in self.admins:rows.append([('Администратор','super:home')])
         launch=getattr(self.api,'launch_url',None)
@@ -48,6 +50,12 @@ class Learning:
             return self.send(uid,'Статистика, поиск участников и скачивание Excel находятся в портале: Настройки → Администратор. Для входа нужны ваш ID и пароль.',self._app_rows(uid)+[[('Главное меню','home')]])
         if text in ('/start','/menu','/cancel','home','open-app','Старт','Начать') or text.startswith('/start '):
             self.s.input(uid,'',None);return self.home(uid)
+        if text.startswith('primary:'):
+            self.study.department(uid,text[8:],primary=True);self.s.input(uid,'',None);return self.home(uid)
+        if not self.study.summary(uid).get('primary_department'):
+            if text.startswith('dept:'):
+                self.study.department(uid,text[5:],primary=True);return self.home(uid)
+            return self.home(uid)
         if text in ('/id','id'):return self.send(uid,'Ваш ID: '+uid)
         if text in ('profile','/profile'):
             self.s.input(uid,'profile:name',{'edit':True})

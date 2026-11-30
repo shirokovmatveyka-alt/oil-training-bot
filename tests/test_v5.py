@@ -71,19 +71,19 @@ class AssignmentsAndAdminTests(DatabaseCase):
   self.make_passed(6);self.assertEqual(report.assignments('1')[0]['status'],'pending')
   self.make_passed(7);self.assertEqual(report.assignments('1')[0]['status'],'passed')
  def test_failed_or_missing_exam_becomes_overdue_and_pass_clears_debt(self):
-  with self.s.db:self.s.db.execute('UPDATE exam_assignments SET due=? WHERE uid=?',(time.time()-1,'1'))
-  self.assertEqual(Results(self.s).assignments('1')[0]['status'],'overdue')
-  self.make_passed(7);self.assertEqual(Results(self.s).assignments('1')[0]['status'],'passed')
+  for _ in range(3):self.make_passed(0)
+  self.assertEqual(Results(self.s).assignments('1')[0]['status'],'failed')
+  with self.assertRaises(StudyError):self.make_passed(7)
  def test_reselecting_department_does_not_extend_assignment(self):
   due=Results(self.s).assignments('1')[0]['due'];self.study.department('1','energy');self.study.department('1','transport')
   self.assertEqual(next(x for x in Results(self.s).assignments('1') if x['department']=='transport')['due'],due)
  def test_exam_rating_uses_best_per_department(self):
   self.make_passed(7);self.assertEqual(Results(self.s).points('1')['exam'],35)
-  self.make_passed(3);self.assertEqual(Results(self.s).points('1')['exam'],35)
-  self.make_passed(10);self.assertEqual(Results(self.s).points('1')['exam'],50)
+  with self.assertRaises(StudyError):self.make_passed(3)
+  self.assertEqual(Results(self.s).points('1')['exam'],35)
  def test_admin_button_private_details_search_and_no_false_last_seen(self):
   api=FakeAPI();app=Learning(self.s,api,admins={'9'});Profile(self.s).save('1','Иванов Иван Иванович','Инженер энергетик');Profile(self.s).save('9','Руководителев Пётр','Руководитель')
-  app.handle('9','/start');self.assertTrue(any(t=='Администратор' for row in api.out[-1][2] for t,_ in row))
+  self.study.department('9','transport');app.handle('9','/start');self.assertTrue(any(t=='Администратор' for row in api.out[-1][2] for t,_ in row))
   app.handle('1','/start');self.assertFalse(any(t=='Администратор' for row in api.out[-1][2] for t,_ in row))
   app.handle('1','super:person:9');self.assertIn('только назначенному',api.out[-1][1]);self.assertNotIn('Руководителев',api.out[-1][1])
   from trainer.administration import Administration

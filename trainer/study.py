@@ -26,13 +26,20 @@ class Study:
             now=time.time()
             if track:self.s.db.execute('INSERT INTO user_activity VALUES(?,?,?) ON CONFLICT(uid) DO UPDATE SET last_seen=excluded.last_seen',(uid,now,now))
         return self.s.user(uid)
-    def department(self,uid,code):
+    def department(self,uid,code,primary=False):
         self.ensure(uid)
         if code not in self.s.departments(True): raise StudyError('Выберите доступный отдел')
         with self.s.db:
             self.s.db.execute('UPDATE users SET department=? WHERE uid=?',(code,uid))
-            from .results import Results
-            Results(self.s).assign(uid,code)
+            self.s.db.execute('INSERT INTO user_profiles(uid,primary_department) VALUES(?,?) ON CONFLICT(uid) DO UPDATE SET primary_department=CASE WHEN ? OR primary_department IS NULL THEN excluded.primary_department ELSE primary_department END,direction=NULL',(uid,code,int(primary)))
+            self.s.db.execute('DELETE FROM practice_sessions WHERE uid=?',(uid,))
+        return self.summary(uid)
+    def direction(self,uid,code):
+        user=self.ensure(uid)
+        from .directions import allowed_ids
+        if code is not None:allowed_ids(self.s,user['department'],code)
+        with self.s.db:
+            self.s.db.execute('UPDATE user_profiles SET direction=? WHERE uid=?',(code,uid))
             self.s.db.execute('DELETE FROM practice_sessions WHERE uid=?',(uid,))
         return self.summary(uid)
     def session(self,uid):
@@ -51,10 +58,21 @@ class Study:
         with self.s.db:self.s.db.execute("UPDATE exams SET status='expired',finished=deadline WHERE uid=? AND status='active' AND deadline<=?",(uid,time.time()))
         active=self.session(uid)
         from .profile import Profile
-        exams=self.s.db.execute("SELECT COUNT(*),COALESCE(MAX(finished),0) FROM exams WHERE uid=? AND status!='active'",(uid,)).fetchone()
+        exams=self.s.db.execute("SELECT COUNT(DISTINCT COALESCE(assignment_id,id)),COALESCE(MAX(finished),0) FROM exams WHERE uid=? AND status!='active'",(uid,)).fetchone()
         from .results import Results
         rating=Results(self.s).points(uid)
-        return {'rating':rating,'uid':uid,'department':dep,'topics':topics,'done':done,'total':total,
+        from .directions import catalog
+        identity=self.s.db.execute('SELECT primary_department,direction FROM user_profiles WHERE uid=?',(uid,)).fetchone()
+        direction=identity['direction'] if identity else None
+        if direction:
+            from .directions import allowed_ids
+            allowed=set(allowed_ids(self.s,dep,direction))
+            for topic in topics:
+                ids=[r[0] for r in self.s.db.execute("SELECT id FROM questions WHERE topic=? AND status='published'",(topic['id'],)) if r[0] in allowed]
+                topic['total']=len(ids);topic['done']=sum(bool(self.s.db.execute('SELECT 1 FROM answers WHERE uid=? AND qid=?',(uid,qid)).fetchone()) for qid in ids)
+            topics=[t for t in topics if t['total']]
+        done=sum(t['done'] for t in topics);total=sum(t['total'] for t in topics)
+        return {'primary_department':identity['primary_department'] if identity else None,'direction':direction,'directions':catalog(self.s,dep),'rating':rating,'uid':uid,'department':dep,'topics':topics,'done':done,'total':total,
                 'percent':round(done*100/total) if total else 0,'answered':r['n'],'first_try':r['first'],
                 'points':r['points'],'accuracy':round(r['first']*100/r['n']) if r['n'] else 0,
                 'has_active':bool(active and active['status']=='active'),'profile':Profile(self.s).get(uid),'exams_completed':exams[0]}
@@ -87,7 +105,14 @@ class Study:
                 return self.current(uid)
             rows=self.s.db.execute('''SELECT q.id FROM questions q WHERE q.department=? AND q.status='published'
                 AND (? IS NULL OR q.topic=?) AND (? OR NOT EXISTS(SELECT 1 FROM answers a WHERE a.uid=? AND a.qid=q.id))
-                ORDER BY q.topic,q.id LIMIT ?''',(dep,topic,topic,replay,uid,1000 if replay or topic else 5)).fetchall()
+                ORDER BY q.topic,q.id LIMIT ?''',(dep,topic,topic,replay,uid,1000)).fetchall()
+            profile=self.s.db.execute('SELECT direction FROM user_profiles WHERE uid=?',(uid,)).fetchone()
+            if profile and profile[0]:
+                from .directions import allowed_ids
+                allowed=set(allowed_ids(self.s,dep,profile[0]))
+                if not allowed:raise StudyError('Банк этого направления ещё наполняется. Выберите другое направление или все темы отдела')
+                rows=[r for r in rows if r[0] in allowed]
+            if not replay and not topic:rows=rows[:5]
             if not rows: return {'complete':True,'question':None}
             qids=[r[0] for r in rows];orders=[random.sample(range(4),4) for _ in qids]
             self.s.db.execute('''INSERT OR REPLACE INTO practice_sessions(uid,day,token,qids,orders,topic,replay)

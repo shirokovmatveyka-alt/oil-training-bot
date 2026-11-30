@@ -15,12 +15,14 @@ from .study import StudyError
 
 class SearchError(StudyError):pass
 
-def parse_results(raw):
+def parse_results(raw,limit=5):
     if len(raw)>2_000_000 or b'<!DOCTYPE' in raw.upper() or b'<!ENTITY' in raw.upper():
         raise SearchError('Поиск вернул некорректный ответ')
     try:root=ET.fromstring(raw)
     except ET.ParseError:raise SearchError('Не удалось прочитать результаты поиска') from None
     error=root.find('.//error')
+    if error is not None and error.get('code')=='15':return []
+    if root.tag=='error' and root.get('code')=='15':return []
     if error is not None or root.tag=='error':raise SearchError('Поиск временно недоступен. Попробуйте позже')
     results=[];seen=set()
     for doc in root.findall('.//doc'):
@@ -30,8 +32,8 @@ def parse_results(raw):
         title=''.join(doc.find('title').itertext()) if doc.find('title') is not None else p.hostname
         snippets=[''.join(x.itertext()) for x in doc.findall('.//passage')]
         text=' '.join(snippets) or doc.findtext('headline','')
-        results.append({'title':title[:220],'url':url,'snippet':text[:900],'domain':p.hostname,'kind':'web'})
-        if len(results)==5:break
+        results.append({'title':title[:220],'url':url,'snippet':text[:900],'domain':p.hostname,'kind':'web','modified':doc.findtext('modtime','')})
+        if len(results)==limit:break
     return results
 
 class WebSearch:
@@ -43,10 +45,10 @@ class WebSearch:
         self.context.load_verify_locations(cafile=str(ROOT/'assets/certs/russian_trusted_root_ca.pem'))
     @property
     def enabled(self):return bool(self.key and self.folder)
-    def search(self,uid,query):
+    def search(self,uid,query,news=False):
         if not self.enabled:raise SearchError('Интернет-поиск ещё не подключён. Пока доступен поиск по литературе')
         if not isinstance(query,str) or not 2<=len(query.strip())<=180:raise SearchError('Введите запрос от 2 до 180 символов')
-        query=' '.join(query.split());digest=hashlib.sha256((self.folder+'\0'+query.casefold()).encode()).hexdigest();now=self.clock()
+        query=' '.join(query.split());digest=hashlib.sha256((self.folder+'\0'+('news:' if news else '')+query.casefold()).encode()).hexdigest();now=self.clock()
         from .repository import Store
         store=Store(self.path)
         try:
@@ -65,13 +67,16 @@ class WebSearch:
             payload={'query':{'searchType':'SEARCH_TYPE_RU','queryText':query},'folderId':self.folder,
                      'responseFormat':'FORMAT_XML','maxPassages':'2',
                      'groupSpec':{'groupMode':'GROUP_MODE_FLAT','groupsOnPage':'5','docsInGroup':'1'}}
+            if news:
+                payload.update(period='PERIOD_2_WEEKS',sortSpec={'sortMode':'SORT_MODE_BY_TIME','sortOrder':'SORT_ORDER_DESC'})
+                payload['groupSpec']['groupsOnPage']='20'
             request=Request('https://searchapi.api.cloud.yandex.net/v2/web/search',method='POST',
                 headers={'Authorization':'Api-Key '+self.key,'Content-Type':'application/json'},data=json.dumps(payload).encode())
             try:
                 with self.opener(request,timeout=15,context=self.context) as response:
                     data=json.loads(response.read(3_000_000))
                 raw=base64.b64decode(data['rawData'],validate=True)
-                results=parse_results(raw)
+                results=parse_results(raw,limit=20 if news else 5)
             except HTTPError as exc:
                 message={401:'Ключ интернет-поиска не принят Яндексом',403:'У ключа нет доступа к поиску или не подключён платёжный аккаунт',429:'Яндекс ограничил частоту запросов. Попробуйте позже'}.get(exc.code,'Интернет-поиск временно недоступен')
                 raise SearchError(message) from None

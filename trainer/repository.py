@@ -52,6 +52,10 @@ class Store:
         CREATE TABLE IF NOT EXISTS messenger_profiles(uid TEXT PRIMARY KEY,platform TEXT,username TEXT DEFAULT '',first_name TEXT DEFAULT '',last_name TEXT DEFAULT '',phone TEXT DEFAULT '',phone_consent REAL,updated REAL);
         CREATE TABLE IF NOT EXISTS admin_sessions(digest TEXT PRIMARY KEY,uid TEXT,web_digest TEXT,epoch INTEGER,expires REAL);
         CREATE TABLE IF NOT EXISTS admin_failures(uid TEXT PRIMARY KEY,failures INTEGER DEFAULT 0,blocked REAL DEFAULT 0);
+        CREATE TABLE IF NOT EXISTS monthly_exams(id TEXT PRIMARY KEY,uid TEXT,period TEXT,department TEXT,created REAL,due REAL,snapshot TEXT,UNIQUE(uid,period));
+        CREATE TABLE IF NOT EXISTS exam_notices(assignment_id TEXT PRIMARY KEY,state TEXT DEFAULT 'pending',attempts INTEGER DEFAULT 0,next_attempt REAL DEFAULT 0,updated REAL DEFAULT 0);
+        CREATE TABLE IF NOT EXISTS news_items(url TEXT PRIMARY KEY,category TEXT,title TEXT,snippet TEXT,source TEXT,published REAL,fetched REAL);
+        CREATE INDEX IF NOT EXISTS news_category ON news_items(category,published);
         CREATE TABLE IF NOT EXISTS report_tickets(digest TEXT PRIMARY KEY,admin_digest TEXT,format TEXT,query TEXT,debts INTEGER,expires REAL);
         ''')
         with self.db:
@@ -66,10 +70,16 @@ class Store:
                     self.db.execute('UPDATE practice_sessions SET retries=? WHERE uid=?',(json.dumps({str(row['idx']):json.loads(row['rejected'])}),row['uid']))
             self.db.execute('''INSERT INTO rating_scores(uid,qid,points) SELECT uid,qid,CASE score WHEN 2 THEN 10 WHEN 1 THEN 4 ELSE 0 END FROM answers WHERE 1
                 ON CONFLICT(uid,qid) DO UPDATE SET points=MAX(points,excluded.points)''')
-            now=time.time()
-            self.db.execute('''INSERT INTO exam_assignments(id,uid,department,assigned,due)
-                SELECT 'initial-'||u.uid||'-'||u.department,u.uid,u.department,?,? FROM users u
-                WHERE u.department IS NOT NULL AND NOT EXISTS(SELECT 1 FROM exam_assignments a WHERE a.uid=u.uid AND a.department=u.department)''',(now,now+7*86400))
+            profile_fields={r[1] for r in self.db.execute('PRAGMA table_info(user_profiles)')}
+            if 'primary_department' not in profile_fields:
+                self.db.execute('ALTER TABLE user_profiles ADD COLUMN primary_department TEXT')
+                self.db.execute('INSERT OR IGNORE INTO user_profiles(uid) SELECT uid FROM users')
+                self.db.execute('UPDATE user_profiles SET primary_department=(SELECT department FROM users WHERE users.uid=user_profiles.uid)')
+            if 'direction' not in profile_fields:self.db.execute('ALTER TABLE user_profiles ADD COLUMN direction TEXT')
+            exam_fields={r[1] for r in self.db.execute('PRAGMA table_info(exams)')}
+            if 'assignment_id' not in exam_fields:self.db.execute('ALTER TABLE exams ADD COLUMN assignment_id TEXT')
+            if 'attempt_no' not in exam_fields:self.db.execute('ALTER TABLE exams ADD COLUMN attempt_no INTEGER')
+            self.db.execute('CREATE UNIQUE INDEX IF NOT EXISTS exam_attempt_number ON exams(assignment_id,attempt_no) WHERE assignment_id IS NOT NULL')
             for k,v in DEFAULTS.items():
                 self.db.execute('INSERT OR IGNORE INTO settings VALUES(?,?)',(k,json.dumps(v)))
     def get(self,key,default=None):

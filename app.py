@@ -110,7 +110,11 @@ def main():
             threading.Thread(target=subscribe,name='max-subscribe',daemon=True).start()
     if os.getenv('LIBRARY_SYNC','1')=='1':
         threading.Thread(target=library.sync,name='library-index',daemon=True).start()
-    logging.info('ТН Обучение 6.0.0: профиль, экзамен 10 вопросов / 15 минут, повторение тем и поиск')
+    from trainer.news import News
+    if os.getenv('NEWS_SYNC','1')=='1':threading.Thread(target=News(path,web_search).run,args=(stop,),name='news-cache',daemon=True).start()
+    from trainer.monthly import ExamScheduler
+    if os.getenv('EXAM_NOTIFICATIONS','1')=='1':threading.Thread(target=ExamScheduler(path,api).run,args=(stop,),name='monthly-exams',daemon=True).start()
+    logging.info('ТН Обучение 7.0.0: профиль, экзамен 10 вопросов / 15 минут, повторение тем и поиск')
     try:
         while not stop.is_set():
             heartbeat[0]=time.monotonic()

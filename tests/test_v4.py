@@ -123,7 +123,7 @@ class ExamTests(DatabaseCase):
   e=self.exam.start('1');self.exam.act('1',e['id'],0,0);self.now=e['deadline']
   result=self.exam.act('1',e['id'],1,1)
   self.assertEqual(result['status'],'expired');self.assertEqual(result['answered'],1)
-  self.assertEqual(result['review'][1]['selected'],None)
+  self.assertEqual(result['review'],[]);self.assertEqual(self.exam.get('1',e['id'],reveal=True)['review'][1]['selected'],None)
  def test_finish_grades_snapshot_and_keeps_practice_progress_separate(self):
   e=self.exam.start('1');questions=json.loads(self.exam._row('1')['snapshot'])
   for i,q in enumerate(questions):self.exam.act('1',e['id'],i,q['correct'])
@@ -144,7 +144,7 @@ class ExamTests(DatabaseCase):
   with self.s.db:self.s.db.execute('UPDATE questions SET data=? WHERE id=?',(json.dumps(original),q['id']))
   self.assertEqual(self.exam.get('1')['question']['text'],q['text'])
  def test_new_attempt_after_finish_has_new_id(self):
-  a=self.exam.start('1');self.exam.act('1',a['id'],finish=True);b=self.exam.start('1');self.assertNotEqual(a['id'],b['id'])
+  a=self.exam.start('1');self.exam.act('1',a['id'],finish=True);b=self.exam.start('1');self.assertNotEqual(a['id'],b['id']);self.assertEqual(a['assignment_id'],b['assignment_id']);self.assertEqual(b['attempt_no'],2)
 
 XML=b'''<yandexsearch><response><results><grouping><group><doc><url>https://university.example/lesson.pdf</url><title>Pump <hlword>cavitation</hlword></title><passages><passage>Pressure below saturated vapor pressure.</passage></passages></doc><doc><url>javascript:alert(1)</url><title>unsafe</title></doc></group></grouping></results></response></yandexsearch>'''
 class SearchTests(DatabaseCase):

@@ -38,29 +38,32 @@ class MiniApp:
         self.base_url=base_url.rstrip('/');self.platform=platform;self.secure=secure
         self.web_search=web_search or WebSearch(path)
         self.admins=set(admins)
+        from .news import News
+        self.news=News(path,search=self.web_search)
     def describe(self,result,uid,store):
         result['is_admin']=uid in self.admins
         row=store.db.execute('SELECT phone FROM messenger_profiles WHERE uid=?',(uid,)).fetchone()
         result['phone']=row[0] if row else ''
         return result
-    def launch_url(self,uid):
-        raw=json.dumps({'uid':uid,'exp':int(time.time())+900,'nonce':secrets.token_hex(16)},separators=(',',':')).encode()
+    def launch_url(self,uid,entry=None):
+        raw=json.dumps({'uid':uid,'exp':int(time.time())+900,'nonce':secrets.token_hex(16),'entry':entry},separators=(',',':')).encode()
         payload=base64.urlsafe_b64encode(raw).decode().rstrip('=')
         sig=hmac.new(self.secret,payload.encode(),hashlib.sha256).hexdigest()
         return self.base_url+'/app/#launch='+payload+'.'+sig
     def authenticate(self,body,store):
-        db=store.db
+        db=store.db;entry=None
         if body.get('init_data'):
             uid=validate_init(body['init_data'],self.token,self.platform)
             user=json.loads(dict(parse_qsl(body['init_data']))['user'])
             save_identity(store,uid,user,self.platform)
+            entry=dict(parse_qsl(body['init_data'])).get('start_param')
         else:
             launch=body.get('launch','');payload,sep,sig=launch.partition('.')
             expected=hmac.new(self.secret,payload.encode(),hashlib.sha256).hexdigest()
             if not sep or not hmac.compare_digest(sig,expected):raise AuthError('Откройте приложение кнопкой в боте')
             info=json.loads(base64.urlsafe_b64decode(payload+'='*(-len(payload)%4)))
             if info['exp']<time.time():raise AuthError('Ссылка устарела. Нажмите «Открыть обучение» в боте')
-            uid=info['uid'];digest=hashlib.sha256(launch.encode()).hexdigest()
+            uid=info['uid'];entry=info.get('entry');digest=hashlib.sha256(launch.encode()).hexdigest()
             with db:
                 db.execute('DELETE FROM used_launch WHERE expires<?',(time.time(),))
                 if db.execute('SELECT 1 FROM used_launch WHERE digest=?',(digest,)).fetchone():raise AuthError('Откройте новую ссылку в боте')
@@ -70,7 +73,7 @@ class MiniApp:
             db.execute('DELETE FROM web_sessions WHERE expires<?',(time.time(),))
             db.execute('INSERT INTO web_sessions VALUES(?,?,?)',(hashlib.sha256(session.encode()).hexdigest(),uid,time.time()+86400))
         cookie='tn_session='+session+'; Path=/; HttpOnly; SameSite=Lax; Max-Age=86400'+('; Secure' if self.secure else '')
-        return uid,cookie,session
+        return uid,cookie,session,entry
     def handle(self,handler,path):
         if not path.startswith('/api/'):return False
         store=Store(self.path)
@@ -97,8 +100,8 @@ class MiniApp:
                 if not isinstance(body,dict):raise ValueError('Нужен JSON-объект')
             else:body={}
             if path=='/api/auth' and handler.command=='POST':
-                uid,cookie,session=self.authenticate(body,store)
-                handler.reply(200,{**self.describe(Study(store).summary(uid),uid,store),'session':session},{'Set-Cookie':cookie});return True
+                uid,cookie,session,entry=self.authenticate(body,store)
+                handler.reply(200,{**self.describe(Study(store).summary(uid),uid,store),'session':session,'entry':entry},{'Set-Cookie':cookie});return True
             if path=='/api/catalog' and handler.command=='GET':
                 handler.reply(200,{'departments':store.departments(True),'books':self.library.books(),'web_search_available':self.web_search.enabled});return True
             cookies=SimpleCookie();cookies.load(handler.headers.get('Cookie',''))
@@ -119,7 +122,7 @@ class MiniApp:
                     elif path=='/api/admin/question':
                         from .results import Results
                         result=Results(store).question(body.get('uid'),body.get('qid'))
-                    elif path=='/api/admin/exam':result=Exam(store).get(body.get('uid'),body.get('id'))
+                    elif path=='/api/admin/exam':result=Exam(store).get(body.get('uid'),body.get('id'),reveal=True)
                     elif path=='/api/admin/exams':
                         from .results import Results
                         offset=body.get('offset',0)
@@ -132,12 +135,15 @@ class MiniApp:
                         result={'ok':True}
                     else:handler.reply(404);return True
             elif path=='/api/contact' and handler.command=='POST':result=save_phone(store,uid,body,self.token,self.platform)
+            elif path=='/api/news' and handler.command=='POST':result=self.news.feed(body.get('category','all'),body.get('offset',0))
             elif path=='/api/me' and handler.command=='GET':result=study.summary(uid)
             elif path=='/api/profile' and handler.command=='POST':
                 Profile(store).save(uid,body.get('full_name'),body.get('position'));result=study.summary(uid)
             elif path=='/api/preferences' and handler.command=='POST':
                 Profile(store).preferences(uid,body.get('preferences'));result=study.summary(uid)
             elif path=='/api/department' and handler.command=='POST':result=study.department(uid,body.get('department'))
+            elif path=='/api/primary-department' and handler.command=='POST':result=study.department(uid,body.get('department'),primary=True)
+            elif path=='/api/direction' and handler.command=='POST':result=study.direction(uid,body.get('direction'))
             elif path=='/api/history' and handler.command=='POST':
                 from .results import Results
                 result=Results(store).history(uid,body.get('filter','all'),body.get('offset',0))
@@ -156,7 +162,10 @@ class MiniApp:
                 result=study.navigate(uid,body.get('delta'),body.get('index'))
             elif path=='/api/answer' and handler.command=='POST':result=study.answer(uid,body.get('token'),body.get('index'),body.get('position'))
             elif path=='/api/exam' and handler.command=='GET':result=Exam(store).get(uid)
-            elif path=='/api/exam/start' and handler.command=='POST':result=Exam(store).start(uid)
+            elif path=='/api/exams' and handler.command=='GET':
+                from .monthly import Monthly
+                result=Monthly(store).catalog(uid)
+            elif path=='/api/exam/start' and handler.command=='POST':result=Exam(store).start(uid,body.get('assignment_id'))
             elif path in ('/api/exam/answer','/api/exam/view','/api/exam/finish') and handler.command=='POST':
                 result=Exam(store).act(uid,body.get('id'),body.get('index'),body.get('position') if path.endswith('/answer') else None,finish=path.endswith('/finish'))
             elif path=='/api/search' and handler.command=='POST':

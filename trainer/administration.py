@@ -93,10 +93,6 @@ class Administration:
             raise StudyError('Проверьте параметры поиска')
         # Escape LIKE wildcards: searching a literal ID/nickname must not broaden access/results.
         terms = query.casefold().replace('ё', 'е').split()
-        # Refresh only due assignments. Completed exams clear the cached debt;
-        # expired active attempts are finalized before the dashboard counts them.
-        due_users=self.s.db.execute('SELECT DISTINCT uid FROM exam_assignments WHERE due<? AND passed_exam IS NULL',(time.time(),)).fetchall()
-        for user in due_users:Results(self.s).assignments(user[0])
         rows = self.s.db.execute('''SELECT u.uid,u.department,p.full_name,p.position,m.username,m.first_name,m.last_name,m.phone,m.phone_consent,a.first_seen,a.last_seen,
             (SELECT COUNT(*) FROM answers r WHERE r.uid=u.uid) answered,
             (SELECT COUNT(*) FROM answers r WHERE r.uid=u.uid AND r.score=2) first_try
@@ -108,10 +104,11 @@ class Administration:
             item = dict(row)
             hay = ' '.join(str(item.get(k) or '') for k in ('uid','full_name','position','username','first_name','last_name','phone'))
             hay += ' ' + deps.get(item['department'], {}).get('name', '')
+            from .monthly import Monthly
+            item['exam_debt']=any(a['status']=='failed' and not a.get('legacy') for a in Monthly(self.s).catalog(item['uid'])['items'])
             if not all(t in hay.casefold().replace('ё', 'е') for t in terms):
                 continue
-            if debts and not self.s.db.execute('SELECT 1 FROM exam_assignments WHERE uid=? AND passed_exam IS NULL AND due<?', (item['uid'],time.time())).fetchone():
-                continue
+            if debts and not item['exam_debt']:continue
             items.append(item)
         return items
 
@@ -119,10 +116,9 @@ class Administration:
         if type(offset) is not int or offset < 0:
             raise StudyError('Неверная страница')
         items = self.selected(query, debts)
-        overview = self.s.db.execute('''SELECT COUNT(*),SUM(EXISTS(SELECT 1 FROM user_profiles p WHERE p.uid=u.uid AND p.full_name!='' AND p.position!='')),
-            SUM(EXISTS(SELECT 1 FROM exam_assignments a WHERE a.uid=u.uid AND a.passed_exam IS NULL AND a.due<?)) FROM users u''', (time.time(),)).fetchone()
+        all_items=self.selected()
         return {'items': items[offset:offset+20], 'total':len(items), 'offset':offset,
-                'overview':{'people':overview[0], 'profiles':overview[1] or 0, 'overdue':overview[2] or 0}}
+                'overview':{'people':len(all_items), 'profiles':sum(bool(x['full_name'] and x['position']) for x in all_items), 'overdue':sum(x['exam_debt'] for x in all_items)}}
 
     def person(self, uid, offset=0):
         if not self.s.user(uid):
